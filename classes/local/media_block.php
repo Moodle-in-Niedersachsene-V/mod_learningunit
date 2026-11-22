@@ -30,7 +30,16 @@ namespace mod_learningunit\local;
  */
 final class media_block {
     /** @var string[] Settings kept for image blocks. */
-    private const IMAGE_KEYS = ['alt', 'decorative', 'caption', 'attribution'];
+    private const IMAGE_KEYS = ['alt', 'decorative', 'caption', 'attribution', 'licenseurl', 'sourceurl'];
+
+    /** @var string[] Settings that hold links. */
+    private const URL_KEYS = ['url', 'licenseurl', 'sourceurl'];
+
+    /** @var string Host of the original files of Wikimedia Commons. */
+    private const WIKIMEDIA_UPLOAD_HOST = 'upload.wikimedia.org';
+
+    /** @var string API of Wikimedia Commons for file information. */
+    private const WIKIMEDIA_API = 'https://commons.wikimedia.org/w/api.php';
 
     /** @var string[] Settings kept for video blocks. */
     private const VIDEO_KEYS = ['url', 'title', 'caption'];
@@ -75,7 +84,7 @@ final class media_block {
             $value = $settings[$key] ?? '';
             if ($key === 'decorative') {
                 $clean[$key] = !empty($value) ? 1 : 0;
-            } else if ($key === 'url') {
+            } else if (in_array($key, self::URL_KEYS, true)) {
                 $clean[$key] = self::is_allowed_url((string) $value) ? (string) $value : '';
             } else {
                 $clean[$key] = trim(clean_param((string) $value, PARAM_TEXT));
@@ -168,7 +177,7 @@ final class media_block {
         if (($settings['caption'] ?? '') !== '') {
             $caption .= \html_writer::div(s($settings['caption']));
         }
-        $attribution = self::attribution_html($file, (string) ($settings['attribution'] ?? ''));
+        $attribution = self::attribution_html($file, (string) ($settings['attribution'] ?? ''), $settings);
         if ($attribution !== '') {
             $caption .= \html_writer::div($attribution, 'small');
         }
@@ -184,12 +193,24 @@ final class media_block {
      * A text entered by the teacher wins; otherwise author and licence of the file are used.
      *
      * @param \stored_file $file The picture.
-     * @param string $custom Attribution entered by the teacher.
+     * @param string $custom Attribution entered by the teacher or taken from Wikimedia Commons.
+     * @param array $links Optional links to the licence (licenseurl) and the source page (sourceurl).
      * @return string HTML, empty if nothing is known.
      */
-    public static function attribution_html(\stored_file $file, string $custom): string {
+    public static function attribution_html(\stored_file $file, string $custom, array $links = []): string {
         if (trim($custom) !== '') {
-            return s($custom);
+            $html = s($custom);
+            foreach (['licenseurl' => 'licencelink', 'sourceurl' => 'sourcelink'] as $key => $stringkey) {
+                $url = (string) ($links[$key] ?? '');
+                if (self::is_allowed_url($url)) {
+                    $html .= ' (' . \html_writer::link(
+                        $url,
+                        get_string($stringkey, 'mod_learningunit'),
+                        ['target' => '_blank', 'rel' => 'noopener']
+                    ) . ')';
+                }
+            }
+            return $html;
         }
         $license = self::get_license($file);
         $author = trim((string) $file->get_author());
@@ -280,6 +301,112 @@ final class media_block {
             return ['warning:licensemissing'];
         }
         return [];
+    }
+
+    /**
+     * Title of a Wikimedia Commons file ("File:Name.jpg") from the source field of a stored file.
+     *
+     * The Wikimedia repository stores the address of the original file on upload.wikimedia.org.
+     *
+     * @param string|null $source The source field of the file.
+     * @return string|null Null if the file does not come from Wikimedia Commons.
+     */
+    public static function wikimedia_title_from_source(?string $source): ?string {
+        $source = (string) $source;
+        // The repository stores a serialised object; the address is read without unserialize().
+        if (preg_match('/s:6:"source";s:\d+:"([^"]*)";/', $source, $matches)) {
+            $source = $matches[1];
+        }
+        if (strtolower((string) parse_url($source, PHP_URL_HOST)) !== self::WIKIMEDIA_UPLOAD_HOST) {
+            return null;
+        }
+        $segments = array_values(array_filter(explode('/', (string) parse_url($source, PHP_URL_PATH)), 'strlen'));
+        $thumb = array_search('thumb', $segments, true);
+        if ($thumb !== false) {
+            // Thumbnails: /wikipedia/commons/thumb/a/ab/Name.svg/1200px-Name.svg.png.
+            $name = $segments[$thumb + 3] ?? '';
+        } else {
+            $name = (string) end($segments);
+        }
+        $name = trim(rawurldecode($name));
+        return $name === '' ? null : 'File:' . $name;
+    }
+
+    /**
+     * Author, licence and links from an answer of the Wikimedia Commons API (prop=imageinfo, iiprop=extmetadata|url).
+     *
+     * @param array $response The decoded JSON answer.
+     * @return array|null Keys author, license, licenseurl, sourceurl; null if no licence is given.
+     */
+    public static function parse_wikimedia_metadata(array $response): ?array {
+        $pages = $response['query']['pages'] ?? [];
+        $page = is_array($pages) ? reset($pages) : null;
+        $info = $page['imageinfo'][0] ?? null;
+        if (!is_array($info)) {
+            return null;
+        }
+        $meta = $info['extmetadata'] ?? [];
+        $text = static function (string $key) use ($meta): string {
+            $value = (string) ($meta[$key]['value'] ?? '');
+            $value = html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            return trim(preg_replace('/\s+/u', ' ', $value));
+        };
+        $license = $text('LicenseShortName');
+        if ($license === '') {
+            return null;
+        }
+        return [
+            'author' => $text('Artist'),
+            'license' => $license,
+            'licenseurl' => self::is_allowed_url($text('LicenseUrl')) ? $text('LicenseUrl') : '',
+            'sourceurl' => self::is_allowed_url((string) ($info['descriptionurl'] ?? '')) ? (string) $info['descriptionurl'] : '',
+        ];
+    }
+
+    /**
+     * Ask Wikimedia Commons for author and licence of a picture that came from there.
+     *
+     * @param \stored_file $file The picture.
+     * @return array|null Keys attribution, licenseurl, sourceurl; null if not from Wikimedia or not available.
+     */
+    public static function fetch_wikimedia_attribution(\stored_file $file): ?array {
+        $title = self::wikimedia_title_from_source($file->get_source());
+        if ($title === null) {
+            return null;
+        }
+        try {
+            $client = \core\di::get(\core\http_client::class);
+            $response = $client->get(self::WIKIMEDIA_API, [
+                'query' => [
+                    'action' => 'query',
+                    'format' => 'json',
+                    'prop' => 'imageinfo',
+                    'iiprop' => 'extmetadata|url',
+                    'titles' => $title,
+                ],
+                'timeout' => 10,
+                'http_errors' => false,
+            ]);
+        } catch (\Throwable $e) {
+            debugging('Wikimedia Commons: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            return null;
+        }
+        if ($response->getStatusCode() !== 200) {
+            return null;
+        }
+        $decoded = json_decode((string) $response->getBody(), true);
+        $metadata = is_array($decoded) ? self::parse_wikimedia_metadata($decoded) : null;
+        if (!$metadata) {
+            return null;
+        }
+        $attribution = $metadata['author'] !== ''
+            ? get_string('attributionwikimedia', 'mod_learningunit', $metadata)
+            : get_string('attributionwikimedianoauthor', 'mod_learningunit', $metadata);
+        return [
+            'attribution' => \core_text::substr($attribution, 0, 255),
+            'licenseurl' => $metadata['licenseurl'],
+            'sourceurl' => $metadata['sourceurl'],
+        ];
     }
 
     /**

@@ -129,6 +129,7 @@ if ($type === block_types::IMAGE) {
     }
     if ($data = $form->get_data()) {
         $savedid = $blockid ?: $manager->add_block($pageid, block_types::IMAGE);
+        $oldfile = $blockid ? media_block::get_image_file($context, $blockid) : null;
         file_save_draft_area_files(
             $data->imagefile,
             $context->id,
@@ -137,7 +138,23 @@ if ($type === block_types::IMAGE) {
             $savedid,
             $fileoptions
         );
-        $manager->update_block($savedid, media_block::encode(block_types::IMAGE, (array) $data), FORMAT_PLAIN);
+        $newfile = media_block::get_image_file($context, $savedid);
+        $filechanged = !$oldfile || !$newfile || $oldfile->get_contenthash() !== $newfile->get_contenthash();
+        $newsettings = (array) $data;
+        // Links to licence and source belong to the picture; they are kept as long as the picture stays.
+        $newsettings['licenseurl'] = $filechanged ? '' : ($settings['licenseurl'] ?? '');
+        $newsettings['sourceurl'] = $filechanged ? '' : ($settings['sourceurl'] ?? '');
+        // Pictures from Wikimedia Commons: author and licence are fetched from Commons,
+        // unless the teacher has entered an own text for this picture.
+        $attribution = trim((string) $data->attribution);
+        $ownattribution = $attribution !== '' && !($filechanged && $attribution === ($settings['attribution'] ?? ''));
+        if ($newfile && !$ownattribution) {
+            $wikimedia = media_block::fetch_wikimedia_attribution($newfile);
+            if ($wikimedia) {
+                $newsettings = array_merge($newsettings, $wikimedia);
+            }
+        }
+        $manager->update_block($savedid, media_block::encode(block_types::IMAGE, $newsettings), FORMAT_PLAIN);
         redirect($returnurl);
     }
     echo $OUTPUT->header();

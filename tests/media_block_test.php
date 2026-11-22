@@ -143,4 +143,90 @@ final class media_block_test extends \advanced_testcase {
         $this->assertSame('', media_block::render_video($context, $manager->get_block($emptyid)));
         $this->assertSame(['warning:videomissing'], media_block::get_warnings($context, $manager->get_block($emptyid)));
     }
+
+    /**
+     * The title of a Commons file is read from the source of originals and thumbnails.
+     */
+    public function test_wikimedia_title_from_source(): void {
+        $original = 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Green_leaf%C3%A4.jpg';
+        $this->assertSame('File:Green_leafä.jpg', media_block::wikimedia_title_from_source($original));
+        $this->assertSame(
+            'File:Green_leafä.jpg',
+            media_block::wikimedia_title_from_source(serialize((object) ['source' => $original]))
+        );
+        $thumb = 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Leaf.svg/1200px-Leaf.svg.png';
+        $this->assertSame('File:Leaf.svg', media_block::wikimedia_title_from_source($thumb));
+        $this->assertNull(media_block::wikimedia_title_from_source('https://example.org/leaf.jpg'));
+        $this->assertNull(media_block::wikimedia_title_from_source(null));
+    }
+
+    /**
+     * Author, licence and links are taken from the Commons API answer; HTML is removed.
+     */
+    public function test_parse_wikimedia_metadata(): void {
+        $metadata = media_block::parse_wikimedia_metadata($this->wikimedia_answer());
+        $this->assertSame([
+            'author' => 'Jane Doe',
+            'license' => 'CC BY-SA 4.0',
+            'licenseurl' => 'https://creativecommons.org/licenses/by-sa/4.0',
+            'sourceurl' => 'https://commons.wikimedia.org/wiki/File:Leaf.jpg',
+        ], $metadata);
+        $this->assertNull(media_block::parse_wikimedia_metadata(['query' => ['pages' => []]]));
+    }
+
+    /**
+     * A picture from Commons gets author, licence and links from the API.
+     */
+    public function test_fetch_wikimedia_attribution(): void {
+        global $USER;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        ['mock' => $mock] = $this->get_mocked_http_client();
+        $mock->append(new \GuzzleHttp\Psr7\Response(200, [], json_encode($this->wikimedia_answer())));
+
+        $course = $this->getDataGenerator()->create_course();
+        $unit = $this->getDataGenerator()->create_module('learningunit', ['course' => $course->id]);
+        $context = \context_module::instance($unit->cmid);
+        $file = get_file_storage()->create_file_from_string([
+            'contextid' => $context->id,
+            'component' => 'mod_learningunit',
+            'filearea' => content_manager::FILEAREA_BLOCK,
+            'itemid' => 1,
+            'filepath' => '/',
+            'filename' => 'Leaf.jpg',
+            'userid' => $USER->id,
+            'source' => serialize((object) ['source' => 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Leaf.jpg']),
+        ], 'jpg');
+
+        $result = media_block::fetch_wikimedia_attribution($file);
+        $this->assertStringContainsString('Jane Doe', $result['attribution']);
+        $this->assertStringContainsString('CC BY-SA 4.0', $result['attribution']);
+        $this->assertSame('https://creativecommons.org/licenses/by-sa/4.0', $result['licenseurl']);
+        $this->assertSame('https://commons.wikimedia.org/wiki/File:Leaf.jpg', $result['sourceurl']);
+    }
+
+    /**
+     * Example answer of the Commons API.
+     *
+     * @return array
+     */
+    private function wikimedia_answer(): array {
+        return [
+            'query' => [
+                'pages' => [
+                    '-1' => [
+                        'title' => 'File:Leaf.jpg',
+                        'imageinfo' => [[
+                            'descriptionurl' => 'https://commons.wikimedia.org/wiki/File:Leaf.jpg',
+                            'extmetadata' => [
+                                'Artist' => ['value' => '<a href="//commons.wikimedia.org/wiki/User:Jane">Jane Doe</a>'],
+                                'LicenseShortName' => ['value' => 'CC BY-SA 4.0'],
+                                'LicenseUrl' => ['value' => 'https://creativecommons.org/licenses/by-sa/4.0'],
+                            ],
+                        ]],
+                    ],
+                ],
+            ],
+        ];
+    }
 }

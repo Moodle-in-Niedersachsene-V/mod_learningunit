@@ -4,7 +4,7 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance through the Moodle AI subsystem follows in a later
 version (companion plugin `aiplacement_aiauthoring`).
 
-## Status: build 2026112205 (release 0.3.0, alpha) – stage 1c
+## Status: build 2026112206 (release 0.3.1, alpha) – stage 1c
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)
@@ -14,7 +14,11 @@ version (companion plugin `aiplacement_aiauthoring`).
   - **Image**: one picture with alternative text (or marked as decorative), caption and source/licence.
     The file picker offers every repository of the site: upload, the image pool (`repository_bildpool`),
     Wikimedia Commons (core repository, must be enabled by the administrator) and others. Author and licence
-    of the file are shown below the picture; a text of the teacher can replace them.
+    of the file are shown below the picture; a text of the teacher can replace them. For pictures from
+    Wikimedia Commons, author, licence and links to the licence and the file page are fetched from the
+    Commons API when the block is saved (the core repository only passes a fixed, no longer existing licence).
+    Direct links (`FILE_EXTERNAL`) are not accepted: the picture is always copied into the unit, so it works
+    in backups and exports.
   - **Video**: a link with title and caption, chosen with the file picker (for example
     `repository_peertubeoauth`) or pasted. The link goes through `format_text()`, so the media players of the
     site embed it; PeerTube links of the configured instance are turned into a player by the PeerTube repository.
