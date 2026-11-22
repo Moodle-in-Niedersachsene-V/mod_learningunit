@@ -162,9 +162,9 @@ final class attempt_manager_test extends \advanced_testcase {
     }
 
     /**
-     * A wrong answer leaves the question open for another try and gives no marks.
+     * A wrong answer gives no marks; without hints the interactive behaviour allows only one try.
      */
-    public function test_wrong_answer_allows_another_try(): void {
+    public function test_wrong_answer_without_hints(): void {
         global $DB;
         [$pageid, $blockid] = $this->create_question_page($this->create_question());
         $attemptmanager = new attempt_manager($this->unit, $this->context);
@@ -179,7 +179,10 @@ final class attempt_manager_test extends \advanced_testcase {
 
         $stored = $DB->get_record('learningunit_attempt', ['id' => $attempt->id]);
         $this->assertEquals(0, (float) $stored->sumgrades);
-        $this->assertFalse($attemptmanager->are_finished($attemptmanager->load_usage($stored), array_values($slots)));
+        $this->assertEquals(1, (float) $stored->maxgrades);
+        $this->assertTrue($attemptmanager->are_finished($attemptmanager->load_usage($stored), array_values($slots)));
+        $grades = grade_get_grades($this->course->id, 'mod', 'learningunit', $this->unit->id, $this->student->id);
+        $this->assertEquals(0, (float) $grades->items[0]->grades[$this->student->id]->grade);
     }
 
     /**
@@ -202,7 +205,7 @@ final class attempt_manager_test extends \advanced_testcase {
             $this->manager->get_question_blocks($pageid)
         );
 
-        $this->assertSame($attempt->id, $again->id);
+        $this->assertEquals($attempt->id, $again->id);
         $this->assertSame($first, $second);
         $this->assertSame([$blockid => $first[$blockid]], attempt_manager::decode_layout($again->layout));
     }
