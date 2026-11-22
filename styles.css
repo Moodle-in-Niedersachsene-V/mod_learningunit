@@ -1,0 +1,14 @@
+.mod-learningunit-view .mod-learningunit-note p:last-child,
+.mod-learningunit-view .mod-learningunit-text p:last-child {
+    margin-bottom: 0;
+}
+
+.mod-learningunit-view .mod-learningunit-block img {
+    max-width: 100%;
+    height: auto;
+}
+
+.mod-learningunit-edit .mod-learningunit-blockpreview {
+    flex: 1 1 320px;
+    min-width: 0;
+}

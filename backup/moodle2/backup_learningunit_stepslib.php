@@ -1,0 +1,69 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Backup structure of mod_learningunit.
+ *
+ * @package    mod_learningunit
+ * @copyright  2026 Moodle in Niedersachsen e. V.
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+/**
+ * Backup structure of mod_learningunit: unit, pages, blocks and, with user data, progress.
+ */
+class backup_learningunit_activity_structure_step extends backup_activity_structure_step {
+    /**
+     * Define the structure.
+     *
+     * @return backup_nested_element
+     */
+    protected function define_structure() {
+        $userinfo = $this->get_setting_value('userinfo');
+
+        $unit = new backup_nested_element('learningunit', ['id'], [
+            'name', 'intro', 'introformat', 'completionallpages', 'timecreated', 'timemodified',
+        ]);
+        $pages = new backup_nested_element('pages');
+        $page = new backup_nested_element('page', ['id'], ['title', 'sortorder', 'timecreated', 'timemodified']);
+        $blocks = new backup_nested_element('blocks');
+        $block = new backup_nested_element('block', ['id'], [
+            'type', 'content', 'contentformat', 'sortorder', 'timecreated', 'timemodified',
+        ]);
+        $views = new backup_nested_element('views');
+        $view = new backup_nested_element('view', ['id'], ['userid', 'timeviewed']);
+
+        $unit->add_child($pages);
+        $pages->add_child($page);
+        $page->add_child($blocks);
+        $blocks->add_child($block);
+        $page->add_child($views);
+        $views->add_child($view);
+
+        $unit->set_source_table('learningunit', ['id' => backup::VAR_ACTIVITYID]);
+        $page->set_source_table('learningunit_page', ['learningunitid' => backup::VAR_PARENTID], 'sortorder ASC');
+        $block->set_source_table('learningunit_block', ['pageid' => backup::VAR_PARENTID], 'sortorder ASC');
+        if ($userinfo) {
+            $view->set_source_table('learningunit_progress', ['pageid' => backup::VAR_PARENTID]);
+        }
+
+        $view->annotate_ids('user', 'userid');
+        $unit->annotate_files('mod_learningunit', 'intro', null);
+        $block->annotate_files('mod_learningunit', 'block', 'id');
+
+        return $this->prepare_activity_structure($unit);
+    }
+}

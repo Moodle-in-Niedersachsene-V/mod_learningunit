@@ -1,0 +1,124 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace mod_learningunit\output;
+
+use mod_learningunit\local\block_types;
+use mod_learningunit\local\content_manager;
+
+/**
+ * Overview of pages and blocks in the editor.
+ *
+ * @package    mod_learningunit
+ * @copyright  2026 Moodle in Niedersachsen e. V.
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class edit_overview implements \renderable, \templatable {
+    /**
+     * Create the overview.
+     *
+     * @param \cm_info $cm The course module.
+     * @param content_manager $manager The content of the unit.
+     */
+    public function __construct(
+        /** @var \cm_info The course module. */
+        private readonly \cm_info $cm,
+        /** @var content_manager The content of the unit. */
+        private readonly content_manager $manager,
+    ) {
+    }
+
+    /**
+     * Export data for the template.
+     *
+     * @param \renderer_base $output The renderer.
+     * @return array
+     */
+    public function export_for_template(\renderer_base $output): array {
+        $context = $this->cm->context;
+        $pages = array_values($this->manager->get_pages());
+        $pagecount = count($pages);
+        $pagedata = [];
+
+        foreach ($pages as $index => $page) {
+            $blocks = array_values($this->manager->get_blocks($page->id));
+            $blockcount = count($blocks);
+            $blockdata = [];
+            foreach ($blocks as $blockindex => $block) {
+                $blockdata[] = [
+                    'typename' => block_types::get_name($block->type),
+                    'preview' => shorten_text(html_to_text($block->content, 0, false), 160),
+                    'editurl' => $this->url('/mod/learningunit/editblock.php', ['blockid' => $block->id]),
+                    'deleteurl' => $this->url('/mod/learningunit/edit.php', ['action' => 'deleteblock', 'itemid' => $block->id]),
+                    'upurl' => $this->action_url('blockup', $block->id),
+                    'downurl' => $this->action_url('blockdown', $block->id),
+                    'canup' => $blockindex > 0,
+                    'candown' => $blockindex < $blockcount - 1,
+                ];
+            }
+            $addblock = [];
+            foreach (block_types::all() as $type) {
+                $addblock[] = [
+                    'name' => block_types::get_name($type),
+                    'url' => $this->url('/mod/learningunit/editblock.php', ['pageid' => $page->id, 'type' => $type]),
+                ];
+            }
+            $pagedata[] = [
+                'number' => $index + 1,
+                'title' => format_string($page->title, true, ['context' => $context]),
+                'blocks' => $blockdata,
+                'hasblocks' => !empty($blockdata),
+                'addblock' => $addblock,
+                'editurl' => $this->url('/mod/learningunit/editpage.php', ['pageid' => $page->id]),
+                'deleteurl' => $this->url('/mod/learningunit/edit.php', ['action' => 'deletepage', 'itemid' => $page->id]),
+                'previewurl' => $this->url('/mod/learningunit/view.php', ['pageid' => $page->id]),
+                'upurl' => $this->action_url('pageup', $page->id),
+                'downurl' => $this->action_url('pagedown', $page->id),
+                'canup' => $index > 0,
+                'candown' => $index < $pagecount - 1,
+            ];
+        }
+
+        return [
+            'pages' => $pagedata,
+            'haspages' => !empty($pagedata),
+            'addpageurl' => $this->url('/mod/learningunit/editpage.php', []),
+            'viewurl' => $this->url('/mod/learningunit/view.php', []),
+        ];
+    }
+
+    /**
+     * URL with the course module id.
+     *
+     * @param string $path The script path.
+     * @param array $params Further parameters.
+     * @return string
+     */
+    private function url(string $path, array $params): string {
+        return (new \moodle_url($path, ['id' => $this->cm->id] + $params))->out(false);
+    }
+
+    /**
+     * URL of a move action, protected by the session key.
+     *
+     * @param string $action The action.
+     * @param int $itemid The page or block id.
+     * @return string
+     */
+    private function action_url(string $action, int $itemid): string {
+        return $this->url('/mod/learningunit/edit.php', ['action' => $action, 'itemid' => $itemid, 'sesskey' => sesskey()]);
+    }
+}

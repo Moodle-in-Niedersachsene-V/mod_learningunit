@@ -1,0 +1,106 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Add or edit a text or note block of a learning unit.
+ *
+ * @package    mod_learningunit
+ * @copyright  2026 Moodle in Niedersachsen e. V.
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+require(__DIR__ . '/../../config.php');
+
+use mod_learningunit\form\block_form;
+use mod_learningunit\local\block_types;
+use mod_learningunit\local\content_manager;
+use mod_learningunit\local\editor_options;
+
+$id = required_param('id', PARAM_INT);
+$blockid = optional_param('blockid', 0, PARAM_INT);
+$pageid = optional_param('pageid', 0, PARAM_INT);
+$type = optional_param('type', block_types::TEXT, PARAM_ALPHA);
+
+[$course, $cm] = get_course_and_cm_from_cmid($id, 'learningunit');
+require_login($course, false, $cm);
+$context = context_module::instance($cm->id);
+require_capability('mod/learningunit:manage', $context);
+$unit = $DB->get_record('learningunit', ['id' => $cm->instance], '*', MUST_EXIST);
+
+$manager = new content_manager($unit, $context);
+if ($blockid) {
+    $block = $manager->get_block($blockid);
+    $pageid = (int) $block->pageid;
+    $type = $block->type;
+} else {
+    $block = null;
+    $manager->get_page($pageid);
+    if (!block_types::is_valid($type)) {
+        throw new moodle_exception('error:invalidblocktype', 'mod_learningunit');
+    }
+}
+
+$url = new moodle_url('/mod/learningunit/editblock.php', ['id' => $cm->id, 'blockid' => $blockid, 'pageid' => $pageid,
+    'type' => $type]);
+$returnurl = new moodle_url('/mod/learningunit/edit.php', ['id' => $cm->id]);
+$PAGE->set_url($url);
+$PAGE->set_title(format_string($unit->name));
+$PAGE->set_heading(format_string($course->fullname));
+$PAGE->set_activity_record($unit);
+
+$editoroptions = editor_options::for_context($context);
+$formdata = (object) [
+    'id' => $cm->id,
+    'pageid' => $pageid,
+    'blockid' => $blockid,
+    'type' => $type,
+    'content' => $block->content ?? '',
+    'contentformat' => $block->contentformat ?? FORMAT_HTML,
+];
+$formdata = file_prepare_standard_editor(
+    $formdata,
+    'content',
+    $editoroptions,
+    $context,
+    'mod_learningunit',
+    content_manager::FILEAREA_BLOCK,
+    $blockid ?: null
+);
+
+$form = new block_form($url, ['type' => $type, 'editoroptions' => $editoroptions]);
+$form->set_data($formdata);
+
+if ($form->is_cancelled()) {
+    redirect($returnurl);
+}
+if ($data = $form->get_data()) {
+    $savedid = $blockid ?: $manager->add_block($pageid, $type);
+    $data = file_postupdate_standard_editor(
+        $data,
+        'content',
+        $editoroptions,
+        $context,
+        'mod_learningunit',
+        content_manager::FILEAREA_BLOCK,
+        $savedid
+    );
+    $manager->update_block($savedid, $data->content, (int) $data->contentformat);
+    redirect($returnurl);
+}
+
+echo $OUTPUT->header();
+$form->display();
+echo $OUTPUT->footer();

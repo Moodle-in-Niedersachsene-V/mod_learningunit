@@ -1,0 +1,101 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_learningunit/edit_overview
+
+    Editor overview: pages with their blocks.
+
+    Context variables required for this template:
+    * pages - Pages with number, title, blocks, addblock and action urls
+    * haspages - Whether the unit has pages
+    * addpageurl - URL to add a page
+    * viewurl - URL of the learner view
+
+    Example context (json):
+    {
+        "haspages": true,
+        "addpageurl": "#",
+        "viewurl": "#",
+        "pages": [
+            {
+                "number": 1,
+                "title": "What plants need",
+                "editurl": "#",
+                "deleteurl": "#",
+                "previewurl": "#",
+                "upurl": "#",
+                "downurl": "#",
+                "canup": false,
+                "candown": true,
+                "hasblocks": true,
+                "blocks": [
+                    {"typename": "Text", "preview": "Plants need light ...", "editurl": "#", "deleteurl": "#",
+                     "upurl": "#", "downurl": "#", "canup": false, "candown": false}
+                ],
+                "addblock": [{"name": "Text", "url": "#"}, {"name": "Note", "url": "#"}]
+            }
+        ]
+    }
+}}
+<div class="mod-learningunit-edit">
+    <div class="d-flex flex-wrap gap-2 mb-4">
+        <a class="btn btn-primary" href="{{addpageurl}}">{{#str}}addpage, mod_learningunit{{/str}}</a>
+        <a class="btn btn-secondary" href="{{viewurl}}">{{#str}}previewunit, mod_learningunit{{/str}}</a>
+    </div>
+    {{^haspages}}
+        <div class="alert alert-info">{{#str}}nopagesyet, mod_learningunit{{/str}}</div>
+    {{/haspages}}
+    {{#pages}}
+        <section class="card mb-3">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h3 class="h5 m-0">{{#str}}pagenumber, mod_learningunit, {{number}}{{/str}}: {{title}}</h3>
+                <div class="d-flex flex-wrap gap-1">
+                    <a class="btn btn-sm btn-outline-secondary" href="{{editurl}}">{{#str}}renamepage, mod_learningunit{{/str}}</a>
+                    <a class="btn btn-sm btn-outline-secondary" href="{{previewurl}}">{{#str}}preview, mod_learningunit{{/str}}</a>
+                    {{#canup}}<a class="btn btn-sm btn-outline-secondary" href="{{upurl}}">{{#str}}moveup, mod_learningunit{{/str}}</a>{{/canup}}
+                    {{#candown}}<a class="btn btn-sm btn-outline-secondary" href="{{downurl}}">{{#str}}movedown, mod_learningunit{{/str}}</a>{{/candown}}
+                    <a class="btn btn-sm btn-outline-danger" href="{{deleteurl}}">{{#str}}deletepage, mod_learningunit{{/str}}</a>
+                </div>
+            </div>
+            <div class="card-body">
+                {{#blocks}}
+                    <div class="border rounded p-2 mb-2 d-flex flex-wrap justify-content-between align-items-start gap-2">
+                        <div class="mod-learningunit-blockpreview">
+                            <span class="badge bg-secondary">{{typename}}</span>
+                            <span class="text-muted small">{{preview}}</span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-1">
+                            <a class="btn btn-sm btn-outline-secondary" href="{{editurl}}">{{#str}}edit{{/str}}</a>
+                            {{#canup}}<a class="btn btn-sm btn-outline-secondary" href="{{upurl}}">{{#str}}moveup, mod_learningunit{{/str}}</a>{{/canup}}
+                            {{#candown}}<a class="btn btn-sm btn-outline-secondary" href="{{downurl}}">{{#str}}movedown, mod_learningunit{{/str}}</a>{{/candown}}
+                            <a class="btn btn-sm btn-outline-danger" href="{{deleteurl}}">{{#str}}delete{{/str}}</a>
+                        </div>
+                    </div>
+                {{/blocks}}
+                {{^hasblocks}}
+                    <p class="text-muted">{{#str}}pageempty, mod_learningunit{{/str}}</p>
+                {{/hasblocks}}
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                    <span class="small text-muted">{{#str}}addblock, mod_learningunit{{/str}}</span>
+                    {{#addblock}}
+                        <a class="btn btn-sm btn-outline-primary" href="{{url}}">{{name}}</a>
+                    {{/addblock}}
+                </div>
+            </div>
+        </section>
+    {{/pages}}
+</div>

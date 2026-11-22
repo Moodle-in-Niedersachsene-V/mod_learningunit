@@ -1,0 +1,114 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace mod_learningunit\output;
+
+use mod_learningunit\local\block_types;
+use mod_learningunit\local\content_manager;
+
+/**
+ * One page of a learning unit as learners see it.
+ *
+ * @package    mod_learningunit
+ * @copyright  2026 Moodle in Niedersachsen e. V.
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class view_page implements \renderable, \templatable {
+    /**
+     * Create the page view.
+     *
+     * @param \cm_info $cm The course module.
+     * @param \stdClass[] $pages All pages in order.
+     * @param \stdClass $page The page to show.
+     * @param \stdClass[] $blocks The blocks of the page in order.
+     * @param int[] $viewedpageids Pages the user has viewed.
+     * @param bool $canmanage Whether the user may edit the unit.
+     */
+    public function __construct(
+        /** @var \cm_info The course module. */
+        private readonly \cm_info $cm,
+        /** @var \stdClass[] All pages in order. */
+        private readonly array $pages,
+        /** @var \stdClass The page to show. */
+        private readonly \stdClass $page,
+        /** @var \stdClass[] The blocks of the page. */
+        private readonly array $blocks,
+        /** @var int[] Pages the user has viewed. */
+        private readonly array $viewedpageids,
+        /** @var bool Whether the user may edit the unit. */
+        private readonly bool $canmanage,
+    ) {
+    }
+
+    /**
+     * Export data for the template.
+     *
+     * @param \renderer_base $output The renderer.
+     * @return array
+     */
+    public function export_for_template(\renderer_base $output): array {
+        $context = $this->cm->context;
+        $pageids = array_map('intval', array_keys($this->pages));
+        $position = array_search((int) $this->page->id, $pageids, true);
+        $count = count($pageids);
+        $viewedcount = count(array_intersect($pageids, $this->viewedpageids));
+
+        $blocks = [];
+        foreach ($this->blocks as $block) {
+            $content = file_rewrite_pluginfile_urls(
+                $block->content,
+                'pluginfile.php',
+                $context->id,
+                'mod_learningunit',
+                content_manager::FILEAREA_BLOCK,
+                $block->id
+            );
+            $blocks[] = [
+                'istext' => $block->type === block_types::TEXT,
+                'isnote' => $block->type === block_types::NOTE,
+                'html' => format_text($content, $block->contentformat, ['context' => $context]),
+            ];
+        }
+
+        return [
+            'pagetitle' => format_string($this->page->title, true, ['context' => $context]),
+            'pagenumber' => $position + 1,
+            'pagecount' => $count,
+            'progress' => $count ? (int) round($viewedcount * 100 / $count) : 0,
+            'viewedcount' => $viewedcount,
+            'blocks' => $blocks,
+            'hasblocks' => !empty($blocks),
+            'hasprev' => $position > 0,
+            'prevurl' => $position > 0 ? $this->page_url($pageids[$position - 1]) : '',
+            'hasnext' => $position < $count - 1,
+            'nexturl' => $position < $count - 1 ? $this->page_url($pageids[$position + 1]) : '',
+            'islast' => $position === $count - 1,
+            'allviewed' => $count > 0 && $viewedcount === $count,
+            'canmanage' => $this->canmanage,
+            'editurl' => (new \moodle_url('/mod/learningunit/edit.php', ['id' => $this->cm->id]))->out(false),
+        ];
+    }
+
+    /**
+     * URL of a page.
+     *
+     * @param int $pageid The page id.
+     * @return string
+     */
+    private function page_url(int $pageid): string {
+        return (new \moodle_url('/mod/learningunit/view.php', ['id' => $this->cm->id, 'pageid' => $pageid]))->out(false);
+    }
+}

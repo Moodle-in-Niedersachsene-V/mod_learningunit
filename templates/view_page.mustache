@@ -1,0 +1,110 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_learningunit/view_page
+
+    One page of a learning unit as learners see it.
+
+    Block html is produced by format_text() and therefore printed unescaped.
+
+    Context variables required for this template:
+    * pagetitle - Formatted page title
+    * pagenumber - Number of this page
+    * pagecount - Number of pages
+    * progress - Viewed pages in percent
+    * viewedcount - Number of viewed pages
+    * blocks - Blocks with istext, isnote, html
+    * hasblocks - Whether the page has blocks
+    * hasprev, prevurl, hasnext, nexturl - Navigation
+    * islast - Whether this is the last page
+    * allviewed - Whether all pages have been viewed
+    * canmanage, editurl - Link to the editor
+
+    Example context (json):
+    {
+        "pagetitle": "What plants need",
+        "pagenumber": 2,
+        "pagecount": 5,
+        "progress": 40,
+        "viewedcount": 2,
+        "blocks": [
+            {"istext": true, "isnote": false, "html": "<p>Plants need light, water and carbon dioxide.</p>"},
+            {"istext": false, "isnote": true, "html": "<p>Light + water + carbon dioxide = sugar + oxygen</p>"}
+        ],
+        "hasblocks": true,
+        "hasprev": true,
+        "prevurl": "#",
+        "hasnext": true,
+        "nexturl": "#",
+        "islast": false,
+        "allviewed": false,
+        "canmanage": true,
+        "editurl": "#"
+    }
+}}
+<div class="mod-learningunit-view">
+    {{#canmanage}}
+        <div class="d-flex justify-content-end mb-3">
+            <a class="btn btn-secondary" href="{{editurl}}">{{#str}}editunit, mod_learningunit{{/str}}</a>
+        </div>
+    {{/canmanage}}
+    <div class="mb-3">
+        <div class="d-flex justify-content-between small text-muted mb-1">
+            <span>{{#str}}pageof, mod_learningunit, {"number": {{pagenumber}}, "count": {{pagecount}} }{{/str}}</span>
+            <span>{{#str}}progressviewed, mod_learningunit, {"viewed": {{viewedcount}}, "count": {{pagecount}} }{{/str}}</span>
+        </div>
+        <div class="progress" role="progressbar" aria-label="{{#str}}progress, mod_learningunit{{/str}}" aria-valuenow="{{progress}}" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar" style="width: {{progress}}%"></div>
+        </div>
+    </div>
+    <article class="card">
+        <div class="card-body">
+            <h2 class="h4 card-title">{{pagetitle}}</h2>
+            {{#blocks}}
+                {{#istext}}
+                    <div class="mod-learningunit-block mod-learningunit-text mb-3">{{{html}}}</div>
+                {{/istext}}
+                {{#isnote}}
+                    <div class="mod-learningunit-block mod-learningunit-note alert alert-info mb-3">
+                        <strong>{{#str}}notelabel, mod_learningunit{{/str}}</strong>
+                        {{{html}}}
+                    </div>
+                {{/isnote}}
+            {{/blocks}}
+            {{^hasblocks}}
+                <p class="text-muted">{{#str}}pageempty, mod_learningunit{{/str}}</p>
+            {{/hasblocks}}
+        </div>
+    </article>
+    <nav class="d-flex justify-content-between flex-wrap gap-2 mt-3" aria-label="{{#str}}pagenavigation, mod_learningunit{{/str}}">
+        <div>
+            {{#hasprev}}
+                <a class="btn btn-secondary" href="{{prevurl}}">{{#str}}previouspage, mod_learningunit{{/str}}</a>
+            {{/hasprev}}
+        </div>
+        <div>
+            {{#hasnext}}
+                <a class="btn btn-primary" href="{{nexturl}}">{{#str}}nextpage, mod_learningunit{{/str}}</a>
+            {{/hasnext}}
+            {{#islast}}
+                {{#allviewed}}
+                    <span class="badge bg-success p-2">{{#str}}allpagesviewed, mod_learningunit{{/str}}</span>
+                {{/allviewed}}
+            {{/islast}}
+        </div>
+    </nav>
+</div>
