@@ -19,7 +19,7 @@ namespace mod_learningunit\local;
 /**
  * The block types a page can contain.
  *
- * Text, note and question. Image and video follow in a later build.
+ * Text, note, image, video and question.
  *
  * @package    mod_learningunit
  * @copyright  2026 Moodle in Niedersachsen e. V.
@@ -32,6 +32,12 @@ final class block_types {
     /** @var string Highlighted note box ("Merke"). */
     public const NOTE = 'note';
 
+    /** @var string One picture with alternative text, caption and licence. */
+    public const IMAGE = 'image';
+
+    /** @var string A video link, embedded by the media filters or the PeerTube repository. */
+    public const VIDEO = 'video';
+
     /** @var string A question from the question bank of the unit. */
     public const QUESTION = 'question';
 
@@ -41,7 +47,7 @@ final class block_types {
      * @return string[]
      */
     public static function all(): array {
-        return [self::TEXT, self::NOTE, self::QUESTION];
+        return [self::TEXT, self::NOTE, self::IMAGE, self::VIDEO, self::QUESTION];
     }
 
     /**
@@ -52,6 +58,16 @@ final class block_types {
      */
     public static function is_text(string $type): bool {
         return $type === self::TEXT || $type === self::NOTE;
+    }
+
+    /**
+     * Whether the block type stores its settings as JSON (image, video).
+     *
+     * @param string $type The type.
+     * @return bool
+     */
+    public static function is_media(string $type): bool {
+        return $type === self::IMAGE || $type === self::VIDEO;
     }
 
     /**

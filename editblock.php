@@ -25,10 +25,13 @@
 require(__DIR__ . '/../../config.php');
 
 use mod_learningunit\form\block_form;
+use mod_learningunit\form\image_block_form;
 use mod_learningunit\form\question_block_form;
+use mod_learningunit\form\video_block_form;
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
 use mod_learningunit\local\editor_options;
+use mod_learningunit\local\media_block;
 use mod_learningunit\local\question_blocks;
 
 $id = required_param('id', PARAM_INT);
@@ -90,6 +93,77 @@ if ($type === block_types::QUESTION) {
     if ($data = $form->get_data()) {
         $savedid = $blockid ?: $manager->add_block($pageid, block_types::QUESTION);
         $manager->set_block_question($savedid, (int) $data->questionentry);
+        redirect($returnurl);
+    }
+    echo $OUTPUT->header();
+    $form->display();
+    echo $OUTPUT->footer();
+    exit;
+}
+
+if ($type === block_types::IMAGE) {
+    $settings = media_block::decode($block->content ?? '');
+    $fileoptions = media_block::image_file_options();
+    $draftitemid = file_get_submitted_draft_itemid('imagefile');
+    file_prepare_draft_area(
+        $draftitemid,
+        $context->id,
+        'mod_learningunit',
+        content_manager::FILEAREA_BLOCK,
+        $blockid ?: null,
+        $fileoptions
+    );
+    $form = new image_block_form($url, ['fileoptions' => $fileoptions]);
+    $form->set_data([
+        'id' => $cm->id,
+        'pageid' => $pageid,
+        'blockid' => $blockid,
+        'imagefile' => $draftitemid,
+        'alt' => $settings['alt'] ?? '',
+        'decorative' => $settings['decorative'] ?? 0,
+        'caption' => $settings['caption'] ?? '',
+        'attribution' => $settings['attribution'] ?? '',
+    ]);
+    if ($form->is_cancelled()) {
+        redirect($returnurl);
+    }
+    if ($data = $form->get_data()) {
+        $savedid = $blockid ?: $manager->add_block($pageid, block_types::IMAGE);
+        file_save_draft_area_files(
+            $data->imagefile,
+            $context->id,
+            'mod_learningunit',
+            content_manager::FILEAREA_BLOCK,
+            $savedid,
+            $fileoptions
+        );
+        $manager->update_block($savedid, media_block::encode(block_types::IMAGE, (array) $data), FORMAT_PLAIN);
+        redirect($returnurl);
+    }
+    echo $OUTPUT->header();
+    $form->display();
+    echo $OUTPUT->footer();
+    exit;
+}
+
+if ($type === block_types::VIDEO) {
+    $settings = media_block::decode($block->content ?? '');
+    $form = new video_block_form($url);
+    $form->set_data([
+        'id' => $cm->id,
+        'pageid' => $pageid,
+        'blockid' => $blockid,
+        'videourl' => $settings['url'] ?? '',
+        'videotitle' => $settings['title'] ?? '',
+        'caption' => $settings['caption'] ?? '',
+    ]);
+    if ($form->is_cancelled()) {
+        redirect($returnurl);
+    }
+    if ($data = $form->get_data()) {
+        $savedid = $blockid ?: $manager->add_block($pageid, block_types::VIDEO);
+        $settings = ['url' => $data->videourl, 'title' => $data->videotitle, 'caption' => $data->caption];
+        $manager->update_block($savedid, media_block::encode(block_types::VIDEO, $settings), FORMAT_PLAIN);
         redirect($returnurl);
     }
     echo $OUTPUT->header();

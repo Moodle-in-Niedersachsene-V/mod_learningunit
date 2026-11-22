@@ -1,0 +1,311 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace mod_learningunit\local;
+
+/**
+ * Settings and output of image and video blocks.
+ *
+ * The settings are stored as JSON in the content field of the block. The picture
+ * of an image block is stored in the file area "block" with the block id as item id.
+ * A video block stores a link; the media filters of the site or the PeerTube
+ * repository turn the link into a player.
+ *
+ * @package    mod_learningunit
+ * @copyright  2026 Moodle in Niedersachsen e. V.
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class media_block {
+    /** @var string[] Settings kept for image blocks. */
+    private const IMAGE_KEYS = ['alt', 'decorative', 'caption', 'attribution'];
+
+    /** @var string[] Settings kept for video blocks. */
+    private const VIDEO_KEYS = ['url', 'title', 'caption'];
+
+    /**
+     * File manager options for the picture of an image block.
+     *
+     * @return array
+     */
+    public static function image_file_options(): array {
+        global $CFG;
+        return [
+            'subdirs' => 0,
+            'maxfiles' => 1,
+            'maxbytes' => $CFG->maxbytes,
+            'accepted_types' => ['web_image'],
+        ];
+    }
+
+    /**
+     * Read the settings of a media block.
+     *
+     * @param string|null $content The stored content.
+     * @return array
+     */
+    public static function decode(?string $content): array {
+        $decoded = json_decode((string) $content, true);
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    /**
+     * Build the stored content of a media block; unknown keys are dropped and values cleaned.
+     *
+     * @param string $type The block type (image or video).
+     * @param array $settings The settings.
+     * @return string JSON
+     */
+    public static function encode(string $type, array $settings): string {
+        $keys = $type === block_types::IMAGE ? self::IMAGE_KEYS : self::VIDEO_KEYS;
+        $clean = [];
+        foreach ($keys as $key) {
+            $value = $settings[$key] ?? '';
+            if ($key === 'decorative') {
+                $clean[$key] = !empty($value) ? 1 : 0;
+            } else if ($key === 'url') {
+                $clean[$key] = self::is_allowed_url((string) $value) ? (string) $value : '';
+            } else {
+                $clean[$key] = trim(clean_param((string) $value, PARAM_TEXT));
+            }
+        }
+        return json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * Whether a video link may be stored: an absolute http or https URL.
+     *
+     * @param string $url The URL.
+     * @return bool
+     */
+    public static function is_allowed_url(string $url): bool {
+        $url = trim($url);
+        if ($url === '' || clean_param($url, PARAM_URL) !== $url) {
+            return false;
+        }
+        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+        $host = (string) parse_url($url, PHP_URL_HOST);
+        return in_array($scheme, ['http', 'https'], true) && $host !== '';
+    }
+
+    /**
+     * The picture of an image block.
+     *
+     * @param \context_module $context The module context.
+     * @param int $blockid The block id.
+     * @return \stored_file|null
+     */
+    public static function get_image_file(\context_module $context, int $blockid): ?\stored_file {
+        $files = get_file_storage()->get_area_files(
+            $context->id,
+            'mod_learningunit',
+            content_manager::FILEAREA_BLOCK,
+            $blockid,
+            'id',
+            false
+        );
+        return $files ? reset($files) : null;
+    }
+
+    /**
+     * Licence information of a picture, or null when the licence is unknown.
+     *
+     * @param \stored_file $file The picture.
+     * @return \stdClass|null Object with fullname and source.
+     */
+    public static function get_license(\stored_file $file): ?\stdClass {
+        global $CFG;
+        require_once($CFG->libdir . '/licenselib.php');
+        $shortname = (string) $file->get_license();
+        if ($shortname === '' || $shortname === 'unknown') {
+            return null;
+        }
+        $license = \license_manager::get_license_by_shortname($shortname);
+        return $license ?: null;
+    }
+
+    /**
+     * HTML of an image block for learners.
+     *
+     * @param \context_module $context The module context.
+     * @param \stdClass $block The block.
+     * @return string Empty if the picture is missing.
+     */
+    public static function render_image(\context_module $context, \stdClass $block): string {
+        $file = self::get_image_file($context, (int) $block->id);
+        if (!$file) {
+            return '';
+        }
+        $settings = self::decode($block->content);
+        $url = \moodle_url::make_pluginfile_url(
+            $context->id,
+            'mod_learningunit',
+            content_manager::FILEAREA_BLOCK,
+            $block->id,
+            $file->get_filepath(),
+            $file->get_filename()
+        );
+        $alt = !empty($settings['decorative']) ? '' : (string) ($settings['alt'] ?? '');
+        $html = \html_writer::empty_tag('img', [
+            'src' => $url->out(false),
+            'alt' => $alt,
+            'class' => 'img-fluid figure-img rounded',
+        ]);
+
+        $caption = '';
+        if (($settings['caption'] ?? '') !== '') {
+            $caption .= \html_writer::div(s($settings['caption']));
+        }
+        $attribution = self::attribution_html($file, (string) ($settings['attribution'] ?? ''));
+        if ($attribution !== '') {
+            $caption .= \html_writer::div($attribution, 'small');
+        }
+        if ($caption !== '') {
+            $html .= \html_writer::tag('figcaption', $caption, ['class' => 'figure-caption']);
+        }
+        return \html_writer::tag('figure', $html, ['class' => 'figure mod-learningunit-figure d-block']);
+    }
+
+    /**
+     * Source and licence line of a picture.
+     *
+     * A text entered by the teacher wins; otherwise author and licence of the file are used.
+     *
+     * @param \stored_file $file The picture.
+     * @param string $custom Attribution entered by the teacher.
+     * @return string HTML, empty if nothing is known.
+     */
+    public static function attribution_html(\stored_file $file, string $custom): string {
+        if (trim($custom) !== '') {
+            return s($custom);
+        }
+        $license = self::get_license($file);
+        $author = trim((string) $file->get_author());
+        if (!$license && $author === '') {
+            return '';
+        }
+        $licensehtml = '';
+        if ($license) {
+            $licensehtml = s($license->fullname);
+            if (!empty($license->source)) {
+                $licensehtml = \html_writer::link($license->source, $licensehtml, ['target' => '_blank', 'rel' => 'noopener']);
+            }
+        }
+        if ($author !== '' && $licensehtml !== '') {
+            return get_string('attributionauthorlicense', 'mod_learningunit', ['author' => s($author), 'license' => $licensehtml]);
+        }
+        if ($author !== '') {
+            return get_string('attributionauthor', 'mod_learningunit', s($author));
+        }
+        return get_string('attributionlicense', 'mod_learningunit', $licensehtml);
+    }
+
+    /**
+     * HTML of a video block for learners.
+     *
+     * The link goes through format_text(), so the media filters of the site can embed it.
+     * The PeerTube repository replaces links to its instance with a player.
+     *
+     * @param \context_module $context The module context.
+     * @param \stdClass $block The block.
+     * @return string Empty if no valid link is stored.
+     */
+    public static function render_video(\context_module $context, \stdClass $block): string {
+        $settings = self::decode($block->content);
+        $url = (string) ($settings['url'] ?? '');
+        if (!self::is_allowed_url($url)) {
+            return '';
+        }
+        $title = (string) ($settings['title'] ?? '');
+        $link = \html_writer::tag('p', \html_writer::link($url, s($title !== '' ? $title : $url)));
+        $html = format_text($link, FORMAT_HTML, ['context' => $context]);
+        if (($settings['caption'] ?? '') !== '') {
+            $html .= \html_writer::div(s($settings['caption']), 'small text-muted');
+        }
+        return $html;
+    }
+
+    /**
+     * Short description of a media block for the editor overview.
+     *
+     * @param \context_module $context The module context.
+     * @param \stdClass $block The block.
+     * @return string Plain text.
+     */
+    public static function preview(\context_module $context, \stdClass $block): string {
+        $settings = self::decode($block->content);
+        if ($block->type === block_types::VIDEO) {
+            $title = (string) ($settings['title'] ?? '');
+            return $title !== '' ? $title : (string) ($settings['url'] ?? '');
+        }
+        $file = self::get_image_file($context, (int) $block->id);
+        $name = $file ? $file->get_filename() : '';
+        $alt = (string) ($settings['alt'] ?? '');
+        return trim($name . ($alt !== '' ? ' – ' . $alt : ''));
+    }
+
+    /**
+     * Hints for the editor overview: missing picture, missing licence, missing link.
+     *
+     * @param \context_module $context The module context.
+     * @param \stdClass $block The block.
+     * @return string[] Language string keys.
+     */
+    public static function get_warnings(\context_module $context, \stdClass $block): array {
+        if ($block->type === block_types::VIDEO) {
+            $settings = self::decode($block->content);
+            return self::is_allowed_url((string) ($settings['url'] ?? '')) ? [] : ['warning:videomissing'];
+        }
+        if ($block->type !== block_types::IMAGE) {
+            return [];
+        }
+        $file = self::get_image_file($context, (int) $block->id);
+        if (!$file) {
+            return ['warning:imagemissing'];
+        }
+        $settings = self::decode($block->content);
+        if (!self::get_license($file) && trim((string) ($settings['attribution'] ?? '')) === '') {
+            return ['warning:licensemissing'];
+        }
+        return [];
+    }
+
+    /**
+     * Count pictures in rich text that are loaded from other servers.
+     *
+     * Pictures of the unit itself (@@PLUGINFILE@@) and of this site do not count.
+     *
+     * @param string $html The stored text.
+     * @param string $wwwroot The address of this site.
+     * @return int
+     */
+    public static function count_external_images(string $html, string $wwwroot): int {
+        if (!preg_match_all('/<img\b[^>]*?\bsrc\s*=\s*(["\']?)([^"\'\s>]+)\1/i', $html, $matches)) {
+            return 0;
+        }
+        $site = preg_replace('#^https?:#i', '', rtrim($wwwroot, '/')) . '/';
+        $count = 0;
+        foreach ($matches[2] as $src) {
+            $src = html_entity_decode($src, ENT_QUOTES | ENT_HTML5);
+            if (!preg_match('#^(https?:)?//#i', $src)) {
+                continue;
+            }
+            if (stripos(preg_replace('#^https?:#i', '', $src), $site) !== 0) {
+                $count++;
+            }
+        }
+        return $count;
+    }
+}

@@ -28,7 +28,7 @@
     * pagecount - Number of pages
     * progress - Viewed pages in percent
     * viewedcount - Number of viewed pages
-    * blocks - Blocks with istext, isnote, isquestion, html
+    * blocks - Blocks with istext, isnote, ismedia, isquestion, html
     * hasblocks - Whether the page has blocks
     * hasquestions - Whether the page contains questions the user can answer
     * formaction, sesskey, slots - Response form of the question engine
@@ -99,6 +99,9 @@
                         {{{html}}}
                     </div>
                 {{/isnote}}
+                {{#ismedia}}
+                    <div class="mod-learningunit-block mod-learningunit-media mb-3">{{{html}}}</div>
+                {{/ismedia}}
                 {{#isquestion}}
                     <div class="mod-learningunit-block mod-learningunit-question mb-3">{{{html}}}</div>
                 {{/isquestion}}

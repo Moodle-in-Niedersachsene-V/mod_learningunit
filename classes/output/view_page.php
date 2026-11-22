@@ -18,12 +18,13 @@ namespace mod_learningunit\output;
 
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
+use mod_learningunit\local\media_block;
 
 /**
  * One page of a learning unit as learners see it.
  *
- * Question html comes from the question engine (render_question); text and
- * note html from format_text().
+ * Question html comes from the question engine (render_question), image and
+ * video html from media_block, text and note html from format_text().
  *
  * @package    mod_learningunit
  * @copyright  2026 Moodle in Niedersachsen e. V.
@@ -92,6 +93,15 @@ final class view_page implements \renderable, \templatable {
                     continue;
                 }
                 $blocks[] = ['isquestion' => true, 'html' => $html];
+                continue;
+            }
+            if (block_types::is_media($block->type)) {
+                $html = $block->type === block_types::IMAGE
+                    ? media_block::render_image($context, $block)
+                    : media_block::render_video($context, $block);
+                if ($html !== '') {
+                    $blocks[] = ['ismedia' => true, 'html' => $html];
+                }
                 continue;
             }
             $content = file_rewrite_pluginfile_urls(

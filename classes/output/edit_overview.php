@@ -18,6 +18,7 @@ namespace mod_learningunit\output;
 
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
+use mod_learningunit\local\media_block;
 use mod_learningunit\local\question_blocks;
 
 /**
@@ -49,7 +50,9 @@ final class edit_overview implements \renderable, \templatable {
      * @return array
      */
     public function export_for_template(\renderer_base $output): array {
+        global $CFG;
         $context = $this->cm->context;
+        $externalhelp = $output->help_icon('externalimages', 'mod_learningunit');
         $questionblocks = new question_blocks($context);
         $pages = array_values($this->manager->get_pages());
         $pagecount = count($pages);
@@ -60,15 +63,30 @@ final class edit_overview implements \renderable, \templatable {
             $blockcount = count($blocks);
             $blockdata = [];
             foreach ($blocks as $blockindex => $block) {
+                $warnings = [];
                 if ($block->type === block_types::QUESTION) {
                     $preview = $questionblocks->get_question_name($block->id) ?:
                         get_string('noquestionchosen', 'mod_learningunit');
+                } else if (block_types::is_media($block->type)) {
+                    $preview = shorten_text(media_block::preview($context, $block), 160);
+                    foreach (media_block::get_warnings($context, $block) as $key) {
+                        $warnings[] = ['text' => get_string($key, 'mod_learningunit'), 'help' => ''];
+                    }
                 } else {
                     $preview = shorten_text(html_to_text($block->content, 0, false), 160);
+                    $external = media_block::count_external_images((string) $block->content, $CFG->wwwroot);
+                    if ($external) {
+                        $warnings[] = [
+                            'text' => get_string('warning:externalimages', 'mod_learningunit', $external),
+                            'help' => $externalhelp,
+                        ];
+                    }
                 }
                 $blockdata[] = [
                     'typename' => block_types::get_name($block->type),
                     'preview' => $preview,
+                    'warnings' => $warnings,
+                    'haswarnings' => !empty($warnings),
                     'editurl' => $this->url('/mod/learningunit/editblock.php', ['blockid' => $block->id]),
                     'deleteurl' => $this->url('/mod/learningunit/edit.php', ['action' => 'deleteblock', 'itemid' => $block->id]),
                     'upurl' => $this->action_url('blockup', $block->id),

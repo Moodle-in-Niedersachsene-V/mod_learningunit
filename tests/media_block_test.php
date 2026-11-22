@@ -1,0 +1,146 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace mod_learningunit;
+
+use mod_learningunit\local\block_types;
+use mod_learningunit\local\content_manager;
+use mod_learningunit\local\media_block;
+use PHPUnit\Framework\Attributes\CoversClass;
+
+/**
+ * Tests for image and video blocks.
+ *
+ * @package    mod_learningunit
+ * @copyright  2026 Moodle in Niedersachsen e. V.
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+#[CoversClass(media_block::class)]
+final class media_block_test extends \advanced_testcase {
+    /**
+     * Only known settings are stored; text is cleaned and invalid links are dropped.
+     */
+    public function test_encode_cleans_settings(): void {
+        $json = media_block::encode(block_types::IMAGE, [
+            'alt' => ' A <b>leaf</b> ',
+            'decorative' => '1',
+            'caption' => 'Green',
+            'attribution' => '',
+            'evil' => 'x',
+        ]);
+        $this->assertSame(
+            ['alt' => 'A leaf', 'decorative' => 1, 'caption' => 'Green', 'attribution' => ''],
+            media_block::decode($json)
+        );
+
+        $video = media_block::decode(media_block::encode(block_types::VIDEO, [
+            'url' => 'javascript:alert(1)',
+            'title' => 'Film',
+        ]));
+        $this->assertSame('', $video['url']);
+        $this->assertSame([], media_block::decode('not json'));
+    }
+
+    /**
+     * Video links must be absolute http or https URLs.
+     */
+    public function test_is_allowed_url(): void {
+        $this->assertTrue(media_block::is_allowed_url('https://tube.example.org/w/abc123'));
+        $this->assertTrue(media_block::is_allowed_url('http://example.org/video.mp4'));
+        $this->assertFalse(media_block::is_allowed_url('javascript:alert(1)'));
+        $this->assertFalse(media_block::is_allowed_url('ftp://example.org/video.mp4'));
+        $this->assertFalse(media_block::is_allowed_url('/local/path'));
+        $this->assertFalse(media_block::is_allowed_url(''));
+    }
+
+    /**
+     * Pictures of other servers are counted; pictures of the unit and of the site are not.
+     */
+    public function test_count_external_images(): void {
+        $html = '<p><img src="https://example.org/a.png" alt="a">'
+            . '<img alt="b" src=\'//cdn.example.net/b.jpg\'>'
+            . '<img src="@@PLUGINFILE@@/c.png" alt="c">'
+            . '<img src="https://moodle.example.com/pluginfile.php/1/d.png" alt="d">'
+            . '<img src="//moodle.example.com/e.png" alt="e"></p>';
+        $this->assertSame(2, media_block::count_external_images($html, 'https://moodle.example.com'));
+        $this->assertSame(0, media_block::count_external_images('<p>No pictures</p>', 'https://moodle.example.com'));
+    }
+
+    /**
+     * An image block shows its picture with alternative text, caption and licence.
+     */
+    public function test_render_image(): void {
+        global $USER;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $unit = $this->getDataGenerator()->create_module('learningunit', ['course' => $course->id]);
+        $context = \context_module::instance($unit->cmid);
+        $manager = new content_manager($unit, $context);
+        $pageid = $manager->add_page('Pictures');
+        $blockid = $manager->add_block($pageid, block_types::IMAGE);
+        $settings = ['alt' => 'A green leaf', 'decorative' => 0, 'caption' => 'Leaf', 'attribution' => ''];
+        $manager->update_block($blockid, media_block::encode(block_types::IMAGE, $settings), FORMAT_PLAIN);
+        $block = $manager->get_block($blockid);
+
+        $this->assertSame('', media_block::render_image($context, $block));
+        $this->assertSame(['warning:imagemissing'], media_block::get_warnings($context, $block));
+
+        get_file_storage()->create_file_from_string([
+            'contextid' => $context->id,
+            'component' => 'mod_learningunit',
+            'filearea' => content_manager::FILEAREA_BLOCK,
+            'itemid' => $blockid,
+            'filepath' => '/',
+            'filename' => 'leaf.png',
+            'userid' => $USER->id,
+            'author' => 'Jane Doe',
+            'license' => 'cc-4.0',
+        ], 'png');
+
+        $html = media_block::render_image($context, $block);
+        $this->assertStringContainsString('alt="A green leaf"', $html);
+        $this->assertStringContainsString('leaf.png', $html);
+        $this->assertStringContainsString('Leaf', $html);
+        $this->assertStringContainsString('Jane Doe', $html);
+        $this->assertSame([], media_block::get_warnings($context, $block));
+        $this->assertStringContainsString('leaf.png', media_block::preview($context, $block));
+    }
+
+    /**
+     * A video block renders its link; a block without a valid link renders nothing.
+     */
+    public function test_render_video(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $unit = $this->getDataGenerator()->create_module('learningunit', ['course' => $course->id]);
+        $context = \context_module::instance($unit->cmid);
+        $manager = new content_manager($unit, $context);
+        $pageid = $manager->add_page('Videos');
+        $blockid = $manager->add_block($pageid, block_types::VIDEO);
+        $settings = ['url' => 'https://tube.example.org/w/abc123', 'title' => 'Photosynthesis', 'caption' => ''];
+        $manager->update_block($blockid, media_block::encode(block_types::VIDEO, $settings), FORMAT_PLAIN);
+
+        $html = media_block::render_video($context, $manager->get_block($blockid));
+        $this->assertStringContainsString('tube.example.org', $html);
+        $this->assertStringContainsString('Photosynthesis', $html);
+        $this->assertSame('Photosynthesis', media_block::preview($context, $manager->get_block($blockid)));
+
+        $emptyid = $manager->add_block($pageid, block_types::VIDEO);
+        $this->assertSame('', media_block::render_video($context, $manager->get_block($emptyid)));
+        $this->assertSame(['warning:videomissing'], media_block::get_warnings($context, $manager->get_block($emptyid)));
+    }
+}

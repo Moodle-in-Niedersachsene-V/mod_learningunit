@@ -20,7 +20,7 @@
     Editor overview: pages with their blocks.
 
     Context variables required for this template:
-    * pages - Pages with number, title, blocks, addblock and action urls
+    * pages - Pages with number, title, blocks (with warnings), addblock and action urls
     * haspages - Whether the unit has pages
     * addpageurl - URL to add a page
     * viewurl - URL of the learner view
@@ -46,7 +46,8 @@
                 "hasblocks": true,
                 "blocks": [
                     {"typename": "Text", "preview": "Plants need light ...", "editurl": "#", "deleteurl": "#",
-                     "upurl": "#", "downurl": "#", "canup": false, "candown": false}
+                     "upurl": "#", "downurl": "#", "canup": false, "candown": false,
+                     "haswarnings": true, "warnings": [{"text": "1 picture from another server", "help": ""}]}
                 ],
                 "addblock": [{"name": "Text", "url": "#"}, {"name": "Note", "url": "#"}]
             }
@@ -80,6 +81,11 @@
                         <div class="mod-learningunit-blockpreview">
                             <span class="badge bg-secondary">{{typename}}</span>
                             <span class="text-muted small">{{preview}}</span>
+                            {{#haswarnings}}
+                                {{#warnings}}
+                                    <div class="small text-warning-emphasis mt-1">{{text}} {{{help}}}</div>
+                                {{/warnings}}
+                            {{/haswarnings}}
                         </div>
                         <div class="d-flex flex-wrap gap-1">
                             <a class="btn btn-sm btn-outline-secondary" href="{{editurl}}">{{#str}}edit{{/str}}</a>

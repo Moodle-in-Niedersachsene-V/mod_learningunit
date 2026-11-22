@@ -4,13 +4,21 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance through the Moodle AI subsystem follows in a later
 version (companion plugin `aiplacement_aiauthoring`).
 
-## Status: build 2026112204 (release 0.2.1, alpha) – stage 1b
+## Status: build 2026112205 (release 0.3.0, alpha) – stage 1c
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)
 - Editor (tab *Edit learning unit*): add, rename, move and delete pages; add, edit, move and delete blocks
 - Block types:
   - **Text** and **Note** (highlighted "Remember" box), both with the Moodle text editor
+  - **Image**: one picture with alternative text (or marked as decorative), caption and source/licence.
+    The file picker offers every repository of the site: upload, the image pool (`repository_bildpool`),
+    Wikimedia Commons (core repository, must be enabled by the administrator) and others. Author and licence
+    of the file are shown below the picture; a text of the teacher can replace them.
+  - **Video**: a link with title and caption, chosen with the file picker (for example
+    `repository_peertubeoauth`) or pasted. The link goes through `format_text()`, so the media players of the
+    site embed it; PeerTube links of the configured instance are turned into a player by the PeerTube repository.
+    Without a matching player learners see a link.
   - **Question**: a question from the **question bank of the learning unit** (module context, link
     *Question bank* in the activity navigation); all Moodle question types that work in a quiz
 - Learner view: one page at a time, progress bar, previous/next navigation; questions use the behaviour
@@ -19,11 +27,12 @@ version (companion plugin `aiplacement_aiauthoring`).
 - One attempt per learner; marks of all question blocks are scaled to the maximum grade and written to the gradebook
 - Backup and restore (pages, blocks, files, question bank and question references; progress and attempts with
   user data), course reset, privacy API (progress, attempts, answers via the question engine)
+- Editor hints: missing picture, missing licence, missing video link, and pictures in text blocks that are
+  loaded from other servers (for example after copying text from a website)
 - Events for every change of the content
 
-Planned next builds: image block (upload, image pool, Wikimedia Commons, AI image), video block
-(PeerTube, links), then AI assistance, export (`.lu.zip`, SCORM 1.2) and copying questions to the course
-question bank.
+Planned next builds: copying questions to the course question bank, AI assistance (texts, questions,
+AI images with CC0 licence and the label "AI generated"), export (`.lu.zip`, SCORM 1.2).
 
 ## Requirements
 
@@ -51,11 +60,14 @@ Copy the folder `learningunit` to `mod/` (Moodle 5.1 and later: `public/mod/`) a
 - Moving uses the session key; deleting asks for confirmation and checks the session key.
 - Every page and block id is checked against the learning unit it is used with.
 - Block content is printed with `format_text()`; files are served only to users who may view the unit.
+- Settings of image and video blocks are stored as JSON, cleaned with `PARAM_TEXT` and printed with `s()`;
+  video links must be absolute `http`/`https` URLs.
 
 ## Privacy
 
-The plugin stores which pages a user has viewed and when (`learningunit_progress`).
-Export and deletion are handled by the privacy API.
+The plugin stores which pages a user has viewed and when (`learningunit_progress`) and one attempt per user
+with the marks (`learningunit_attempt`); the answers are stored by the question engine. Export and deletion
+are handled by the privacy API.
 
 ## Licence
 
