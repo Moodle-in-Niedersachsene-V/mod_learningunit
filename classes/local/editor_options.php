@@ -32,9 +32,12 @@ final class editor_options {
      */
     public static function for_context(\context_module $context): array {
         global $CFG;
+        // The constant EDITOR_UNLIMITED_FILES is defined in formslib.php, which is
+        // not loaded yet when the options are prepared before the form is built.
+        require_once($CFG->libdir . '/formslib.php');
         return [
             'subdirs' => false,
-            'maxfiles' => EDITOR_UNLIMITED_FILES,
+            'maxfiles' => \EDITOR_UNLIMITED_FILES,
             'maxbytes' => $CFG->maxbytes,
             'trusttext' => false,
             'noclean' => false,

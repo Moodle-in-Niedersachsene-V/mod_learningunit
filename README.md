@@ -4,7 +4,7 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance through the Moodle AI subsystem follows in a later
 version (companion plugin `aiplacement_aiauthoring`).
 
-## Status: build 2026112201 (release 0.1.0, alpha) – stage 1a
+## Status: build 2026112202 (release 0.1.1, alpha) – stage 1a
 
 - Activity "Learning unit" with name, description and the completion rule **View all pages**
 - Editor (tab *Edit learning unit*): add, rename, move and delete pages; add, edit, move and delete blocks
