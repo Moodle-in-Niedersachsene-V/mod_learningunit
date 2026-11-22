@@ -42,7 +42,14 @@ final class media_block_test extends \advanced_testcase {
             'evil' => 'x',
         ]);
         $this->assertSame(
-            ['alt' => 'A leaf', 'decorative' => 1, 'caption' => 'Green', 'attribution' => ''],
+            [
+                'alt' => 'A leaf',
+                'decorative' => 1,
+                'caption' => 'Green',
+                'attribution' => '',
+                'licenseurl' => '',
+                'sourceurl' => '',
+            ],
             media_block::decode($json)
         );
 
