@@ -22,7 +22,9 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+use mod_learningunit\local\attempt_manager;
 use mod_learningunit\local\content_manager;
+use mod_learningunit\local\question_blocks;
 
 /**
  * Features supported by the learning unit.
@@ -38,10 +40,11 @@ function learningunit_supports($feature) {
         FEATURE_MOD_INTRO => true,
         FEATURE_COMPLETION_TRACKS_VIEWS => true,
         FEATURE_COMPLETION_HAS_RULES => true,
-        FEATURE_GRADE_HAS_GRADE => false,
+        FEATURE_GRADE_HAS_GRADE => true,
         FEATURE_GRADE_OUTCOMES => false,
         FEATURE_BACKUP_MOODLE2 => true,
         FEATURE_SHOW_DESCRIPTION => true,
+        FEATURE_USES_QUESTIONS => true,
         FEATURE_MOD_PURPOSE => MOD_PURPOSE_INTERACTIVECONTENT,
         default => null,
     };
@@ -59,7 +62,11 @@ function learningunit_add_instance($data, $mform = null) {
     $data->timecreated = time();
     $data->timemodified = $data->timecreated;
     $data->completionallpages = empty($data->completionallpages) ? 0 : 1;
-    return $DB->insert_record('learningunit', $data);
+    $data->requireanswered = empty($data->requireanswered) ? 0 : 1;
+    $data->grade = isset($data->grade) ? max(0, (int) $data->grade) : 100;
+    $data->id = $DB->insert_record('learningunit', $data);
+    learningunit_grade_item_update($data);
+    return $data->id;
 }
 
 /**
@@ -74,22 +81,38 @@ function learningunit_update_instance($data, $mform = null) {
     $data->id = $data->instance;
     $data->timemodified = time();
     $data->completionallpages = empty($data->completionallpages) ? 0 : 1;
-    return $DB->update_record('learningunit', $data);
+    $data->requireanswered = empty($data->requireanswered) ? 0 : 1;
+    $data->grade = isset($data->grade) ? max(0, (int) $data->grade) : 100;
+    $DB->update_record('learningunit', $data);
+    $unit = $DB->get_record('learningunit', ['id' => $data->id], '*', MUST_EXIST);
+    $unit->cmidnumber = $data->cmidnumber ?? '';
+    learningunit_grade_item_update($unit);
+    learningunit_update_grades($unit);
+    return true;
 }
 
 /**
- * Delete a learning unit with all its pages, blocks and progress records.
+ * Delete a learning unit with all its pages, blocks, attempts and progress records.
  *
- * Files are removed by Moodle together with the module context.
+ * Files and the question bank of the module context are removed by Moodle
+ * together with the module context.
  *
  * @param int $id The instance id.
  * @return bool
  */
 function learningunit_delete_instance($id) {
     global $DB;
-    if (!$DB->record_exists('learningunit', ['id' => $id])) {
+    $unit = $DB->get_record('learningunit', ['id' => $id]);
+    if (!$unit) {
         return false;
     }
+    $cm = get_coursemodule_from_instance('learningunit', $id, $unit->course);
+    if ($cm) {
+        $context = context_module::instance($cm->id);
+        (new attempt_manager($unit, $context))->delete_all_attempts();
+        (new question_blocks($context))->delete_all_references();
+    }
+    learningunit_grade_item_delete($unit);
     $pageids = $DB->get_fieldset_select('learningunit_page', 'id', 'learningunitid = ?', [$id]);
     if ($pageids) {
         [$insql, $params] = $DB->get_in_or_equal($pageids);
@@ -164,6 +187,16 @@ function learningunit_extend_settings_navigation(settings_navigation $settingsna
         'mod_learningunit_edit',
         new pix_icon('t/edit', '')
     );
+    if (has_capability('moodle/question:add', $cm->context)) {
+        $node->add(
+            get_string('questionbank', 'mod_learningunit'),
+            new moodle_url('/question/edit.php', ['cmid' => $cm->id]),
+            navigation_node::TYPE_SETTING,
+            null,
+            'mod_learningunit_questionbank',
+            new pix_icon('i/questions', '')
+        );
+    }
 }
 
 /**
@@ -230,6 +263,7 @@ function learningunit_pluginfile($course, $cm, $context, $filearea, $args, $forc
 function learningunit_reset_course_form_definition(&$mform) {
     $mform->addElement('header', 'learningunitheader', get_string('modulenameplural', 'mod_learningunit'));
     $mform->addElement('advcheckbox', 'reset_learningunit_progress', get_string('resetprogress', 'mod_learningunit'));
+    $mform->addHelpButton('reset_learningunit_progress', 'resetprogress', 'mod_learningunit');
 }
 
 /**
@@ -253,14 +287,166 @@ function learningunit_reset_userdata($data) {
     if (empty($data->reset_learningunit_progress)) {
         return [];
     }
-    $unitids = $DB->get_fieldset_select('learningunit', 'id', 'course = ?', [$data->courseid]);
-    if ($unitids) {
-        [$insql, $params] = $DB->get_in_or_equal($unitids);
-        $DB->delete_records_select('learningunit_progress', "learningunitid $insql", $params);
+    $units = $DB->get_records('learningunit', ['course' => $data->courseid]);
+    foreach ($units as $unit) {
+        $cm = get_coursemodule_from_instance('learningunit', $unit->id, $unit->course);
+        if ($cm) {
+            (new attempt_manager($unit, context_module::instance($cm->id)))->delete_all_attempts();
+        }
+        $DB->delete_records('learningunit_progress', ['learningunitid' => $unit->id]);
+        learningunit_grade_item_update($unit, 'reset');
     }
     return [[
         'component' => get_string('modulenameplural', 'mod_learningunit'),
         'item' => get_string('resetprogress', 'mod_learningunit'),
         'error' => false,
     ]];
+}
+
+/**
+ * Create or update the grade item of a learning unit.
+ *
+ * @param stdClass $unit The learningunit record (cmidnumber optional).
+ * @param array|object|string|null $grades Grades, or 'reset' to reset all grades.
+ * @return int GRADE_UPDATE_OK or an error code.
+ */
+function learningunit_grade_item_update($unit, $grades = null) {
+    global $CFG;
+    require_once($CFG->libdir . '/gradelib.php');
+
+    $params = ['itemname' => $unit->name];
+    if (isset($unit->cmidnumber)) {
+        $params['idnumber'] = $unit->cmidnumber;
+    }
+    if (!empty($unit->grade) && $unit->grade > 0) {
+        $params['gradetype'] = GRADE_TYPE_VALUE;
+        $params['grademax'] = $unit->grade;
+        $params['grademin'] = 0;
+    } else {
+        $params['gradetype'] = GRADE_TYPE_NONE;
+    }
+    if ($grades === 'reset') {
+        $params['reset'] = true;
+        $grades = null;
+    }
+    return grade_update('mod/learningunit', $unit->course, 'mod', 'learningunit', $unit->id, 0, $grades, $params);
+}
+
+/**
+ * Delete the grade item of a learning unit.
+ *
+ * @param stdClass $unit The learningunit record.
+ * @return int GRADE_UPDATE_OK or an error code.
+ */
+function learningunit_grade_item_delete($unit) {
+    global $CFG;
+    require_once($CFG->libdir . '/gradelib.php');
+    return grade_update('mod/learningunit', $unit->course, 'mod', 'learningunit', $unit->id, 0, null, ['deleted' => 1]);
+}
+
+/**
+ * Grades of the users: achieved marks scaled to the maximum grade of the unit.
+ *
+ * @param stdClass $unit The learningunit record.
+ * @param int $userid One user, or 0 for all users.
+ * @return array User id => grade object.
+ */
+function learningunit_get_user_grades($unit, $userid = 0) {
+    global $DB;
+    $conditions = ['learningunitid' => $unit->id];
+    if ($userid) {
+        $conditions['userid'] = $userid;
+    }
+    $grades = [];
+    foreach ($DB->get_records('learningunit_attempt', $conditions) as $attempt) {
+        if ((float) $attempt->maxgrades <= 0) {
+            continue;
+        }
+        $grades[$attempt->userid] = (object) [
+            'userid' => (int) $attempt->userid,
+            'rawgrade' => (float) $attempt->sumgrades / (float) $attempt->maxgrades * (float) $unit->grade,
+            'dategraded' => $attempt->timemodified,
+            'datesubmitted' => $attempt->timemodified,
+        ];
+    }
+    return $grades;
+}
+
+/**
+ * Push the grades of a learning unit to the gradebook.
+ *
+ * @param stdClass $unit The learningunit record.
+ * @param int $userid One user, or 0 for all users.
+ * @param bool $nullifnone Write an empty grade if the user has none.
+ */
+function learningunit_update_grades($unit, $userid = 0, $nullifnone = true) {
+    if (empty($unit->grade)) {
+        learningunit_grade_item_update($unit);
+        return;
+    }
+    $grades = learningunit_get_user_grades($unit, $userid);
+    if ($grades) {
+        learningunit_grade_item_update($unit, $grades);
+    } else if ($userid && $nullifnone) {
+        learningunit_grade_item_update($unit, (object) ['userid' => $userid, 'rawgrade' => null]);
+    } else {
+        learningunit_grade_item_update($unit);
+    }
+}
+
+/**
+ * Serve files of questions used in a learning unit attempt.
+ *
+ * Learners get the files of their own attempt; users who may manage the unit
+ * get the files of every attempt.
+ *
+ * @param stdClass $course The course.
+ * @param context $context The context of the question files.
+ * @param string $component The component of the files.
+ * @param string $filearea The file area.
+ * @param int $qubaid The question usage id.
+ * @param int $slot The slot in the usage.
+ * @param array $args The remaining path: itemid, path, filename.
+ * @param bool $forcedownload Whether to force download.
+ * @param array $options Additional options.
+ */
+function learningunit_question_pluginfile(
+    $course,
+    $context,
+    $component,
+    $filearea,
+    $qubaid,
+    $slot,
+    $args,
+    $forcedownload,
+    array $options = []
+) {
+    global $DB, $USER;
+
+    $attempt = $DB->get_record('learningunit_attempt', ['uniqueid' => $qubaid]);
+    if (!$attempt) {
+        send_file_not_found();
+    }
+    $unit = $DB->get_record('learningunit', ['id' => $attempt->learningunitid], '*', MUST_EXIST);
+    $cm = get_coursemodule_from_instance('learningunit', $unit->id, $unit->course, false, MUST_EXIST);
+    require_login($course, false, $cm);
+    $modulecontext = context_module::instance($cm->id);
+    if ((int) $attempt->userid !== (int) $USER->id) {
+        require_capability('mod/learningunit:manage', $modulecontext);
+    }
+
+    $manager = new attempt_manager($unit, $modulecontext);
+    $quba = $manager->load_usage($attempt);
+    if (!$quba->check_file_access($slot, $manager->get_display_options(), $component, $filearea, $args, $forcedownload)) {
+        send_file_not_found();
+    }
+
+    $itemid = (int) array_shift($args);
+    $filename = array_pop($args);
+    $filepath = $args ? '/' . implode('/', $args) . '/' : '/';
+    $file = get_file_storage()->get_file($context->id, $component, $filearea, $itemid, $filepath, $filename);
+    if (!$file || $file->is_directory()) {
+        send_file_not_found();
+    }
+    send_stored_file($file, 0, 0, $forcedownload, $options);
 }

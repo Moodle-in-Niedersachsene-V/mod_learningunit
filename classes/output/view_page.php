@@ -22,6 +22,9 @@ use mod_learningunit\local\content_manager;
 /**
  * One page of a learning unit as learners see it.
  *
+ * Question html comes from the question engine (render_question); text and
+ * note html from format_text().
+ *
  * @package    mod_learningunit
  * @copyright  2026 Moodle in Niedersachsen e. V.
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -36,6 +39,10 @@ final class view_page implements \renderable, \templatable {
      * @param \stdClass[] $blocks The blocks of the page in order.
      * @param int[] $viewedpageids Pages the user has viewed.
      * @param bool $canmanage Whether the user may edit the unit.
+     * @param string[] $questionhtml Rendered questions, block id => html.
+     * @param int[] $slots Slots of the questions on this page.
+     * @param bool $canattempt Whether the user may answer questions.
+     * @param bool $nextlocked Whether the next page waits for the questions of this page.
      */
     public function __construct(
         /** @var \cm_info The course module. */
@@ -50,6 +57,14 @@ final class view_page implements \renderable, \templatable {
         private readonly array $viewedpageids,
         /** @var bool Whether the user may edit the unit. */
         private readonly bool $canmanage,
+        /** @var string[] Rendered questions, block id => html. */
+        private readonly array $questionhtml = [],
+        /** @var int[] Slots of the questions on this page. */
+        private readonly array $slots = [],
+        /** @var bool Whether the user may answer questions. */
+        private readonly bool $canattempt = true,
+        /** @var bool Whether the next page waits for the questions of this page. */
+        private readonly bool $nextlocked = false,
     ) {
     }
 
@@ -68,6 +83,17 @@ final class view_page implements \renderable, \templatable {
 
         $blocks = [];
         foreach ($this->blocks as $block) {
+            if ($block->type === block_types::QUESTION) {
+                $html = $this->questionhtml[(int) $block->id] ?? '';
+                if ($html === '' && !$this->canattempt) {
+                    $html = \html_writer::div(get_string('cannotattempt', 'mod_learningunit'), 'alert alert-secondary');
+                }
+                if ($html === '') {
+                    continue;
+                }
+                $blocks[] = ['isquestion' => true, 'html' => $html];
+                continue;
+            }
             $content = file_rewrite_pluginfile_urls(
                 $block->content,
                 'pluginfile.php',
@@ -83,6 +109,7 @@ final class view_page implements \renderable, \templatable {
             ];
         }
 
+        $hasnext = $position < $count - 1;
         return [
             'pagetitle' => format_string($this->page->title, true, ['context' => $context]),
             'pagenumber' => $position + 1,
@@ -91,10 +118,15 @@ final class view_page implements \renderable, \templatable {
             'viewedcount' => $viewedcount,
             'blocks' => $blocks,
             'hasblocks' => !empty($blocks),
+            'hasquestions' => !empty($this->slots),
+            'formaction' => $this->page_url((int) $this->page->id),
+            'sesskey' => sesskey(),
+            'slots' => implode(',', $this->slots),
             'hasprev' => $position > 0,
             'prevurl' => $position > 0 ? $this->page_url($pageids[$position - 1]) : '',
-            'hasnext' => $position < $count - 1,
-            'nexturl' => $position < $count - 1 ? $this->page_url($pageids[$position + 1]) : '',
+            'hasnext' => $hasnext && !$this->nextlocked,
+            'nextlocked' => $hasnext && $this->nextlocked,
+            'nexturl' => $hasnext ? $this->page_url($pageids[$position + 1]) : '',
             'islast' => $position === $count - 1,
             'allviewed' => $count > 0 && $viewedcount === $count,
             'canmanage' => $this->canmanage,

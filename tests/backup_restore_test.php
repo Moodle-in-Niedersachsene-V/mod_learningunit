@@ -82,4 +82,41 @@ final class backup_restore_test extends \advanced_testcase {
         $this->assertCount(1, $files);
         $this->assertSame('leaf', reset($files)->get_content());
     }
+
+    /**
+     * A question block of the copy refers to the copied question in the copy's question bank.
+     */
+    public function test_duplicate_keeps_question_block(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $unit = $generator->create_module('learningunit', ['course' => $course->id]);
+        $context = \context_module::instance($unit->cmid);
+        $questiongenerator = $generator->get_plugin_generator('core_question');
+        $category = $questiongenerator->create_question_category(['contextid' => $context->id]);
+        $question = $questiongenerator->create_question('truefalse', null, ['category' => $category->id]);
+        $entryid = (int) $DB->get_field('question_versions', 'questionbankentryid', ['questionid' => $question->id]);
+        $manager = new content_manager($unit, $context);
+        $pageid = $manager->add_page('Questions');
+        $blockid = $manager->add_block($pageid, \mod_learningunit\local\block_types::QUESTION);
+        $manager->set_block_question($blockid, $entryid);
+
+        $newcm = duplicate_module($course, get_coursemodule_from_id('learningunit', $unit->cmid));
+
+        $newcontext = \context_module::instance($newcm->id);
+        $newunit = $DB->get_record('learningunit', ['id' => $newcm->instance], '*', MUST_EXIST);
+        $newmanager = new content_manager($newunit, $newcontext);
+        $newblocks = $newmanager->get_all_question_blocks();
+        $this->assertCount(1, $newblocks);
+        $newblock = reset($newblocks);
+        $newentryid = (new \mod_learningunit\local\question_blocks($newcontext))->get_entryid($newblock->id);
+        $this->assertNotNull($newentryid);
+        $sql = 'SELECT qc.contextid
+                  FROM {question_bank_entries} qbe
+                  JOIN {question_categories} qc ON qc.id = qbe.questioncategoryid
+                 WHERE qbe.id = ?';
+        $this->assertEquals($newcontext->id, $DB->get_field_sql($sql, [$newentryid]));
+    }
 }

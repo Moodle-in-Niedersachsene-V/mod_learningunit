@@ -24,6 +24,7 @@
 
 require(__DIR__ . '/../../config.php');
 
+use mod_learningunit\local\attempt_manager;
 use mod_learningunit\local\content_manager;
 use mod_learningunit\local\progress;
 use mod_learningunit\output\view_page;
@@ -46,7 +47,7 @@ $manager = new content_manager($unit, $context);
 $pages = $manager->get_pages();
 $canmanage = has_capability('mod/learningunit:manage', $context);
 
-if (!$pageid) {
+if (!$pageid && !data_submitted()) {
     $event = \mod_learningunit\event\course_module_viewed::create([
         'objectid' => $unit->id,
         'context' => $context,
@@ -72,6 +73,35 @@ if (!$pages) {
 }
 
 $page = $pageid ? $manager->get_page($pageid) : reset($pages);
+$PAGE->set_url('/mod/learningunit/view.php', ['id' => $cm->id, 'pageid' => $page->id]);
+
+// Questions of this page: one attempt per user, answers are checked right away.
+$questionblocks = $manager->get_question_blocks($page->id);
+$canattempt = !isguestuser() && has_capability('mod/learningunit:attempt', $context);
+$questionhtml = [];
+$slots = [];
+$nextlocked = false;
+if ($questionblocks && $canattempt) {
+    $attemptmanager = new attempt_manager($unit, $context);
+    $attempt = $attemptmanager->get_or_create_attempt($USER->id);
+    $quba = $attemptmanager->load_usage($attempt);
+    $slots = $attemptmanager->ensure_slots($attempt, $quba, $questionblocks);
+
+    if ($slots && data_submitted()) {
+        require_sesskey();
+        $attemptmanager->process($attempt, $quba);
+        redirect($PAGE->url);
+    }
+
+    $numbers = array_flip(array_map('intval', array_keys($manager->get_all_question_blocks())));
+    $options = $attemptmanager->get_display_options();
+    foreach ($slots as $blockid => $slot) {
+        $quba->render_question_head_html($slot);
+        $questionhtml[$blockid] = $quba->render_question($slot, $options, ($numbers[$blockid] ?? 0) + 1);
+    }
+    question_engine::initialise_js();
+    $nextlocked = !empty($unit->requireanswered) && !$attemptmanager->are_finished($quba, array_values($slots));
+}
 
 $progress = new progress($unit);
 if (!isguestuser() && $progress->record_view($USER->id, $page->id)) {
@@ -87,7 +117,11 @@ $renderable = new view_page(
     $page,
     $manager->get_blocks($page->id),
     $progress->get_viewed_pageids($USER->id),
-    $canmanage
+    $canmanage,
+    $questionhtml,
+    array_values($slots),
+    $canattempt,
+    $nextlocked
 );
 
 echo $OUTPUT->header();

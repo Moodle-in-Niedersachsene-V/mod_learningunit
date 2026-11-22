@@ -19,7 +19,7 @@ namespace mod_learningunit\local;
 /**
  * The block types a page can contain.
  *
- * Build 1a offers text and note. Image, video and question follow in later builds.
+ * Text, note and question. Image and video follow in a later build.
  *
  * @package    mod_learningunit
  * @copyright  2026 Moodle in Niedersachsen e. V.
@@ -32,13 +32,26 @@ final class block_types {
     /** @var string Highlighted note box ("Merke"). */
     public const NOTE = 'note';
 
+    /** @var string A question from the question bank of the unit. */
+    public const QUESTION = 'question';
+
     /**
      * All block types available in this version.
      *
      * @return string[]
      */
     public static function all(): array {
-        return [self::TEXT, self::NOTE];
+        return [self::TEXT, self::NOTE, self::QUESTION];
+    }
+
+    /**
+     * Whether the block type holds rich text edited with the text editor.
+     *
+     * @param string $type The type.
+     * @return bool
+     */
+    public static function is_text(string $type): bool {
+        return $type === self::TEXT || $type === self::NOTE;
     }
 
     /**

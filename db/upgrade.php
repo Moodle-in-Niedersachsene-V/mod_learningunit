@@ -29,6 +29,42 @@
  * @return bool
  */
 function xmldb_learningunit_upgrade(int $oldversion): bool {
-    // No upgrade steps yet; the first version installs from install.xml.
+    global $DB;
+    $dbman = $DB->get_manager();
+
+    if ($oldversion < 2026112203) {
+        // Grade and the page rule for question blocks.
+        $table = new xmldb_table('learningunit');
+        $field = new xmldb_field('grade', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '100', 'completionallpages');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $field = new xmldb_field('requireanswered', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'grade');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        // Attempts with the question usage of each user.
+        $table = new xmldb_table('learningunit_attempt');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('learningunitid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('uniqueid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('layout', XMLDB_TYPE_TEXT, null, null, null, null, null);
+        $table->add_field('sumgrades', XMLDB_TYPE_NUMBER, '10, 5', null, null, null, null);
+        $table->add_field('maxgrades', XMLDB_TYPE_NUMBER, '10, 5', null, null, null, null);
+        $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('userid', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+        $table->add_key('uniqueid', XMLDB_KEY_FOREIGN_UNIQUE, ['uniqueid'], 'question_usages', ['id']);
+        $table->add_index('learningunitid-userid', XMLDB_INDEX_UNIQUE, ['learningunitid', 'userid']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+
+        upgrade_mod_savepoint(true, 2026112203, 'learningunit');
+    }
+
     return true;
 }

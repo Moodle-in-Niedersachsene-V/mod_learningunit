@@ -19,7 +19,8 @@
 
     One page of a learning unit as learners see it.
 
-    Block html is produced by format_text() and therefore printed unescaped.
+    Block html is produced by format_text() or by the question engine and therefore printed unescaped.
+    If the page contains questions, the page content is wrapped in the response form of the question engine.
 
     Context variables required for this template:
     * pagetitle - Formatted page title
@@ -27,9 +28,11 @@
     * pagecount - Number of pages
     * progress - Viewed pages in percent
     * viewedcount - Number of viewed pages
-    * blocks - Blocks with istext, isnote, html
+    * blocks - Blocks with istext, isnote, isquestion, html
     * hasblocks - Whether the page has blocks
-    * hasprev, prevurl, hasnext, nexturl - Navigation
+    * hasquestions - Whether the page contains questions the user can answer
+    * formaction, sesskey, slots - Response form of the question engine
+    * hasprev, prevurl, hasnext, nexturl, nextlocked - Navigation
     * islast - Whether this is the last page
     * allviewed - Whether all pages have been viewed
     * canmanage, editurl - Link to the editor
@@ -42,13 +45,19 @@
         "progress": 40,
         "viewedcount": 2,
         "blocks": [
-            {"istext": true, "isnote": false, "html": "<p>Plants need light, water and carbon dioxide.</p>"},
-            {"istext": false, "isnote": true, "html": "<p>Light + water + carbon dioxide = sugar + oxygen</p>"}
+            {"istext": true, "html": "<p>Plants need light, water and carbon dioxide.</p>"},
+            {"isnote": true, "html": "<p>Light + water + carbon dioxide = sugar + oxygen</p>"},
+            {"isquestion": true, "html": "<div class=\"que\">Question</div>"}
         ],
         "hasblocks": true,
+        "hasquestions": true,
+        "formaction": "#",
+        "sesskey": "abc",
+        "slots": "1",
         "hasprev": true,
         "prevurl": "#",
-        "hasnext": true,
+        "hasnext": false,
+        "nextlocked": true,
         "nexturl": "#",
         "islast": false,
         "allviewed": false,
@@ -71,6 +80,12 @@
             <div class="progress-bar" style="width: {{progress}}%"></div>
         </div>
     </div>
+    {{#hasquestions}}
+    <form id="responseform" method="post" action="{{formaction}}" enctype="multipart/form-data" autocomplete="off">
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <input type="hidden" name="slots" value="{{slots}}">
+        <input type="hidden" name="scrollpos" value="" id="scrollpos">
+    {{/hasquestions}}
     <article class="card">
         <div class="card-body">
             <h2 class="h4 card-title">{{pagetitle}}</h2>
@@ -84,19 +99,29 @@
                         {{{html}}}
                     </div>
                 {{/isnote}}
+                {{#isquestion}}
+                    <div class="mod-learningunit-block mod-learningunit-question mb-3">{{{html}}}</div>
+                {{/isquestion}}
             {{/blocks}}
             {{^hasblocks}}
                 <p class="text-muted">{{#str}}pageempty, mod_learningunit{{/str}}</p>
             {{/hasblocks}}
         </div>
     </article>
+    {{#hasquestions}}
+    </form>
+    {{/hasquestions}}
     <nav class="d-flex justify-content-between flex-wrap gap-2 mt-3" aria-label="{{#str}}pagenavigation, mod_learningunit{{/str}}">
         <div>
             {{#hasprev}}
                 <a class="btn btn-secondary" href="{{prevurl}}">{{#str}}previouspage, mod_learningunit{{/str}}</a>
             {{/hasprev}}
         </div>
-        <div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            {{#nextlocked}}
+                <span class="small text-muted">{{#str}}nextlocked, mod_learningunit{{/str}}</span>
+                <button type="button" class="btn btn-primary" disabled>{{#str}}nextpage, mod_learningunit{{/str}}</button>
+            {{/nextlocked}}
             {{#hasnext}}
                 <a class="btn btn-primary" href="{{nexturl}}">{{#str}}nextpage, mod_learningunit{{/str}}</a>
             {{/hasnext}}

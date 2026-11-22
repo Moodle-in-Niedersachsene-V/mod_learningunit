@@ -4,20 +4,26 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance through the Moodle AI subsystem follows in a later
 version (companion plugin `aiplacement_aiauthoring`).
 
-## Status: build 2026112202 (release 0.1.1, alpha) – stage 1a
+## Status: build 2026112203 (release 0.2.0, alpha) – stage 1b
 
-- Activity "Learning unit" with name, description and the completion rule **View all pages**
+- Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
+  (Moodle's completion by grade and pass grade work as well)
 - Editor (tab *Edit learning unit*): add, rename, move and delete pages; add, edit, move and delete blocks
-- Block types: **Text** and **Note** (highlighted "Remember" box), both with the Moodle text editor
-  (pictures, links and media can already be inserted there)
-- Learner view: one page at a time, progress bar, previous/next navigation
-- Progress per page and user, completion when all pages have been viewed
-- Backup and restore (pages, blocks, files; progress with user data), course reset, privacy API
+- Block types:
+  - **Text** and **Note** (highlighted "Remember" box), both with the Moodle text editor
+  - **Question**: a question from the **question bank of the learning unit** (module context, link
+    *Question bank* in the activity navigation); all Moodle question types that work in a quiz
+- Learner view: one page at a time, progress bar, previous/next navigation; questions use the behaviour
+  *Interactive with multiple tries* (check, feedback, try again)
+- Optional rule: next page only after the questions of the current page are finished
+- One attempt per learner; marks of all question blocks are scaled to the maximum grade and written to the gradebook
+- Backup and restore (pages, blocks, files, question bank and question references; progress and attempts with
+  user data), course reset, privacy API (progress, attempts, answers via the question engine)
 - Events for every change of the content
 
 Planned next builds: image block (upload, image pool, Wikimedia Commons, AI image), video block
-(PeerTube, links), question blocks with the Moodle question engine (attempts, feedback, grading),
-then AI assistance, export (`.lu.zip`, SCORM 1.2) and copying questions to the course question bank.
+(PeerTube, links), then AI assistance, export (`.lu.zip`, SCORM 1.2) and copying questions to the course
+question bank.
 
 ## Requirements
 
@@ -35,6 +41,7 @@ Copy the folder `learningunit` to `mod/` (Moodle 5.1 and later: `public/mod/`) a
 | Capability | Context | Default |
 |---|---|---|
 | `mod/learningunit:addinstance` | Course | editingteacher, manager |
+| `mod/learningunit:attempt` | Module | student, teacher, editingteacher, manager |
 | `mod/learningunit:manage` | Module | editingteacher, manager |
 | `mod/learningunit:view` | Module | guest, student, teacher, editingteacher, manager |
 

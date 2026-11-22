@@ -43,8 +43,42 @@ class mod_learningunit_mod_form extends moodleform_mod {
         $mform->addRule('name', get_string('maximumchars', '', 1333), 'maxlength', 1333, 'client');
 
         $this->standard_intro_elements();
+
+        $mform->addElement('header', 'questionsheader', get_string('questionsettings', 'mod_learningunit'));
+        $mform->addElement('advcheckbox', 'requireanswered', get_string('requireanswered', 'mod_learningunit'));
+        $mform->addHelpButton('requireanswered', 'requireanswered', 'mod_learningunit');
+
+        // Grade settings: a plain maximum grade replaces the core grade/scale element,
+        // because the grade is calculated from the marks of the questions.
+        $this->standard_grading_coursemodule_elements();
+        $mform->removeElement('grade');
+        $gradeelement = $mform->createElement('text', 'grade', get_string('maximumgrade', 'mod_learningunit'), ['size' => 5]);
+        if ($mform->elementExists('gradecat')) {
+            $mform->insertElementBefore($gradeelement, 'gradecat');
+        } else {
+            $mform->addElement($gradeelement);
+        }
+        $mform->setType('grade', PARAM_INT);
+        $mform->setDefault('grade', 100);
+        $mform->addHelpButton('grade', 'maximumgrade', 'mod_learningunit');
+
         $this->standard_coursemodule_elements();
         $this->add_action_buttons();
+    }
+
+    /**
+     * The maximum grade must not be negative.
+     *
+     * @param array $data Form data.
+     * @param array $files Files.
+     * @return array Errors.
+     */
+    public function validation($data, $files) {
+        $errors = parent::validation($data, $files);
+        if (isset($data['grade']) && (int) $data['grade'] < 0) {
+            $errors['grade'] = get_string('error:negativegrade', 'mod_learningunit');
+        }
+        return $errors;
     }
 
     /**

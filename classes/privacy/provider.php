@@ -23,9 +23,10 @@ use core_privacy\local\request\contextlist;
 use core_privacy\local\request\transform;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
+use mod_learningunit\local\attempt_manager;
 
 /**
- * Privacy provider of mod_learningunit: which pages a user has viewed.
+ * Privacy provider of mod_learningunit: viewed pages and question attempts.
  *
  * @package    mod_learningunit
  * @copyright  2026 Moodle in Niedersachsen e. V.
@@ -47,6 +48,13 @@ class provider implements
             'pageid' => 'privacy:metadata:learningunit_progress:pageid',
             'timeviewed' => 'privacy:metadata:learningunit_progress:timeviewed',
         ], 'privacy:metadata:learningunit_progress');
+        $collection->add_database_table('learningunit_attempt', [
+            'userid' => 'privacy:metadata:learningunit_attempt:userid',
+            'sumgrades' => 'privacy:metadata:learningunit_attempt:sumgrades',
+            'timecreated' => 'privacy:metadata:learningunit_attempt:timecreated',
+            'timemodified' => 'privacy:metadata:learningunit_attempt:timemodified',
+        ], 'privacy:metadata:learningunit_attempt');
+        $collection->add_subsystem_link('core_question', [], 'privacy:metadata:core_question');
         return $collection;
     }
 
@@ -61,13 +69,15 @@ class provider implements
                   FROM {context} c
                   JOIN {course_modules} cm ON cm.id = c.instanceid AND c.contextlevel = :contextlevel
                   JOIN {modules} m ON m.id = cm.module AND m.name = :modname
-                  JOIN {learningunit_progress} lp ON lp.learningunitid = cm.instance
-                 WHERE lp.userid = :userid';
+             LEFT JOIN {learningunit_progress} lp ON lp.learningunitid = cm.instance AND lp.userid = :userid1
+             LEFT JOIN {learningunit_attempt} la ON la.learningunitid = cm.instance AND la.userid = :userid2
+                 WHERE lp.id IS NOT NULL OR la.id IS NOT NULL';
         $contextlist = new contextlist();
         $contextlist->add_from_sql($sql, [
             'contextlevel' => CONTEXT_MODULE,
             'modname' => 'learningunit',
-            'userid' => $userid,
+            'userid1' => $userid,
+            'userid2' => $userid,
         ]);
         return $contextlist;
     }
@@ -82,12 +92,19 @@ class provider implements
         if (!$context instanceof \context_module) {
             return;
         }
+        $params = ['modname' => 'learningunit', 'cmid' => $context->instanceid];
         $sql = 'SELECT lp.userid
                   FROM {course_modules} cm
                   JOIN {modules} m ON m.id = cm.module AND m.name = :modname
                   JOIN {learningunit_progress} lp ON lp.learningunitid = cm.instance
                  WHERE cm.id = :cmid';
-        $userlist->add_from_sql('userid', $sql, ['modname' => 'learningunit', 'cmid' => $context->instanceid]);
+        $userlist->add_from_sql('userid', $sql, $params);
+        $sql = 'SELECT la.userid
+                  FROM {course_modules} cm
+                  JOIN {modules} m ON m.id = cm.module AND m.name = :modname
+                  JOIN {learningunit_attempt} la ON la.learningunitid = cm.instance
+                 WHERE cm.id = :cmid';
+        $userlist->add_from_sql('userid', $sql, $params);
     }
 
     /**
@@ -97,10 +114,10 @@ class provider implements
      */
     public static function export_user_data(approved_contextlist $contextlist): void {
         global $DB;
-        $userid = $contextlist->get_user()->id;
+        $userid = (int) $contextlist->get_user()->id;
         foreach ($contextlist->get_contexts() as $context) {
-            $unitid = self::get_unitid($context);
-            if (!$unitid) {
+            $unit = self::get_unit($context);
+            if (!$unit) {
                 continue;
             }
             $sql = 'SELECT p.title, p.sortorder, lp.timeviewed
@@ -108,21 +125,40 @@ class provider implements
                       JOIN {learningunit_page} p ON p.id = lp.pageid
                      WHERE lp.learningunitid = :unitid AND lp.userid = :userid
                   ORDER BY p.sortorder';
-            $records = $DB->get_records_sql($sql, ['unitid' => $unitid, 'userid' => $userid]);
-            if (!$records) {
-                continue;
+            $records = $DB->get_records_sql($sql, ['unitid' => $unit->id, 'userid' => $userid]);
+            if ($records) {
+                $views = [];
+                foreach ($records as $record) {
+                    $views[] = [
+                        'page' => format_string($record->title, true, ['context' => $context]),
+                        'timeviewed' => transform::datetime($record->timeviewed),
+                    ];
+                }
+                writer::with_context($context)->export_data(
+                    [get_string('privacy:path:progress', 'mod_learningunit')],
+                    (object) ['views' => $views]
+                );
             }
-            $views = [];
-            foreach ($records as $record) {
-                $views[] = [
-                    'page' => format_string($record->title, true, ['context' => $context]),
-                    'timeviewed' => transform::datetime($record->timeviewed),
-                ];
+
+            $manager = new attempt_manager($unit, $context);
+            $attempt = $manager->get_attempt($userid);
+            if ($attempt) {
+                $subcontext = [get_string('privacy:path:attempt', 'mod_learningunit')];
+                writer::with_context($context)->export_data($subcontext, (object) [
+                    'sumgrades' => $attempt->sumgrades,
+                    'maxgrades' => $attempt->maxgrades,
+                    'timecreated' => transform::datetime($attempt->timecreated),
+                    'timemodified' => transform::datetime($attempt->timemodified),
+                ]);
+                \core_question\privacy\provider::export_question_usage(
+                    $userid,
+                    $context,
+                    $subcontext,
+                    (int) $attempt->uniqueid,
+                    $manager->get_display_options(),
+                    true
+                );
             }
-            writer::with_context($context)->export_data(
-                [get_string('privacy:path:progress', 'mod_learningunit')],
-                (object) ['views' => $views]
-            );
         }
     }
 
@@ -133,10 +169,12 @@ class provider implements
      */
     public static function delete_data_for_all_users_in_context(\context $context): void {
         global $DB;
-        $unitid = self::get_unitid($context);
-        if ($unitid) {
-            $DB->delete_records('learningunit_progress', ['learningunitid' => $unitid]);
+        $unit = self::get_unit($context);
+        if (!$unit) {
+            return;
         }
+        (new attempt_manager($unit, $context))->delete_all_attempts();
+        $DB->delete_records('learningunit_progress', ['learningunitid' => $unit->id]);
     }
 
     /**
@@ -146,12 +184,14 @@ class provider implements
      */
     public static function delete_data_for_user(approved_contextlist $contextlist): void {
         global $DB;
-        $userid = $contextlist->get_user()->id;
+        $userid = (int) $contextlist->get_user()->id;
         foreach ($contextlist->get_contexts() as $context) {
-            $unitid = self::get_unitid($context);
-            if ($unitid) {
-                $DB->delete_records('learningunit_progress', ['learningunitid' => $unitid, 'userid' => $userid]);
+            $unit = self::get_unit($context);
+            if (!$unit) {
+                continue;
             }
+            (new attempt_manager($unit, $context))->delete_attempt($userid);
+            $DB->delete_records('learningunit_progress', ['learningunitid' => $unit->id, 'userid' => $userid]);
         }
     }
 
@@ -162,27 +202,33 @@ class provider implements
      */
     public static function delete_data_for_users(approved_userlist $userlist): void {
         global $DB;
-        $unitid = self::get_unitid($userlist->get_context());
-        $userids = $userlist->get_userids();
-        if (!$unitid || !$userids) {
+        $context = $userlist->get_context();
+        $unit = self::get_unit($context);
+        if (!$unit) {
             return;
         }
-        [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
-        $params['unitid'] = $unitid;
-        $DB->delete_records_select('learningunit_progress', "learningunitid = :unitid AND userid $insql", $params);
+        $manager = new attempt_manager($unit, $context);
+        foreach ($userlist->get_userids() as $userid) {
+            $manager->delete_attempt((int) $userid);
+            $DB->delete_records('learningunit_progress', ['learningunitid' => $unit->id, 'userid' => $userid]);
+        }
     }
 
     /**
-     * Instance id of the learning unit of a module context, or 0.
+     * The learning unit of a module context, or null.
      *
      * @param \context $context The context.
-     * @return int
+     * @return \stdClass|null
      */
-    private static function get_unitid(\context $context): int {
+    private static function get_unit(\context $context): ?\stdClass {
+        global $DB;
         if (!$context instanceof \context_module) {
-            return 0;
+            return null;
         }
         $cm = get_coursemodule_from_id('learningunit', $context->instanceid);
-        return $cm ? (int) $cm->instance : 0;
+        if (!$cm) {
+            return null;
+        }
+        return $DB->get_record('learningunit', ['id' => $cm->instance]) ?: null;
     }
 }

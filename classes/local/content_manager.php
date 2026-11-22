@@ -126,6 +126,7 @@ final class content_manager {
         $transaction = $DB->start_delegated_transaction();
         foreach ($this->get_blocks($page->id) as $block) {
             $this->delete_block_files($block->id);
+            (new question_blocks($this->context))->delete_reference($block->id);
         }
         $DB->delete_records('learningunit_block', ['pageid' => $page->id]);
         $DB->delete_records('learningunit_progress', ['pageid' => $page->id]);
@@ -215,6 +216,49 @@ final class content_manager {
     }
 
     /**
+     * Link a question block to a question of the unit's question bank.
+     *
+     * @param int $blockid The block id.
+     * @param int $entryid The question bank entry id.
+     */
+    public function set_block_question(int $blockid, int $entryid): void {
+        $block = $this->get_block($blockid);
+        if ($block->type !== block_types::QUESTION) {
+            throw new \moodle_exception('error:invalidblocktype', 'mod_learningunit');
+        }
+        (new question_blocks($this->context))->set_question($block->id, $entryid);
+        $this->trigger_event('blockupdated', $block->id);
+    }
+
+    /**
+     * Get the question blocks of a page in order.
+     *
+     * @param int $pageid The page id.
+     * @return \stdClass[] Indexed by id.
+     */
+    public function get_question_blocks(int $pageid): array {
+        return array_filter(
+            $this->get_blocks($pageid),
+            fn(\stdClass $block): bool => $block->type === block_types::QUESTION
+        );
+    }
+
+    /**
+     * Get all question blocks of the unit, in page and block order.
+     *
+     * @return \stdClass[] Indexed by id.
+     */
+    public function get_all_question_blocks(): array {
+        global $DB;
+        $sql = 'SELECT b.*
+                  FROM {learningunit_block} b
+                  JOIN {learningunit_page} p ON p.id = b.pageid
+                 WHERE p.learningunitid = :learningunitid AND b.type = :type
+              ORDER BY p.sortorder, b.sortorder, b.id';
+        return $DB->get_records_sql($sql, ['learningunitid' => $this->learningunit->id, 'type' => block_types::QUESTION]);
+    }
+
+    /**
      * Save the content of a block.
      *
      * @param int $blockid The block id.
@@ -242,6 +286,7 @@ final class content_manager {
         global $DB;
         $block = $this->get_block($blockid);
         $this->delete_block_files($block->id);
+        (new question_blocks($this->context))->delete_reference($block->id);
         $DB->delete_records('learningunit_block', ['id' => $block->id]);
         $this->renumber('learningunit_block', ['pageid' => $block->pageid]);
         $this->trigger_event('blockdeleted', $block->id);

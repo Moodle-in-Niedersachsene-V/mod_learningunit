@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Add or edit a text or note block of a learning unit.
+ * Add or edit a block of a learning unit.
  *
  * @package    mod_learningunit
  * @copyright  2026 Moodle in Niedersachsen e. V.
@@ -25,9 +25,11 @@
 require(__DIR__ . '/../../config.php');
 
 use mod_learningunit\form\block_form;
+use mod_learningunit\form\question_block_form;
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
 use mod_learningunit\local\editor_options;
+use mod_learningunit\local\question_blocks;
 
 $id = required_param('id', PARAM_INT);
 $blockid = optional_param('blockid', 0, PARAM_INT);
@@ -60,6 +62,41 @@ $PAGE->set_url($url);
 $PAGE->set_title(format_string($unit->name));
 $PAGE->set_heading(format_string($course->fullname));
 $PAGE->set_activity_record($unit);
+
+if ($type === block_types::QUESTION) {
+    $questionblocks = new question_blocks($context);
+    $questions = $questionblocks->get_available_questions();
+    $questionbankurl = new moodle_url('/question/edit.php', ['cmid' => $cm->id]);
+
+    if (!$questions) {
+        echo $OUTPUT->header();
+        echo $OUTPUT->notification(get_string('noquestionsinbank', 'mod_learningunit'), 'info');
+        echo $OUTPUT->single_button($questionbankurl, get_string('openquestionbank', 'mod_learningunit'), 'get');
+        echo $OUTPUT->single_button($returnurl, get_string('back'), 'get');
+        echo $OUTPUT->footer();
+        exit;
+    }
+
+    $form = new question_block_form($url, ['questions' => $questions, 'questionbankurl' => $questionbankurl]);
+    $form->set_data([
+        'id' => $cm->id,
+        'pageid' => $pageid,
+        'blockid' => $blockid,
+        'questionentry' => $blockid ? $questionblocks->get_entryid($blockid) : null,
+    ]);
+    if ($form->is_cancelled()) {
+        redirect($returnurl);
+    }
+    if ($data = $form->get_data()) {
+        $savedid = $blockid ?: $manager->add_block($pageid, block_types::QUESTION);
+        $manager->set_block_question($savedid, (int) $data->questionentry);
+        redirect($returnurl);
+    }
+    echo $OUTPUT->header();
+    $form->display();
+    echo $OUTPUT->footer();
+    exit;
+}
 
 $editoroptions = editor_options::for_context($context);
 $formdata = (object) [

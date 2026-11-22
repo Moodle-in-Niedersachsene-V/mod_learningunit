@@ -18,6 +18,7 @@ namespace mod_learningunit\output;
 
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
+use mod_learningunit\local\question_blocks;
 
 /**
  * Overview of pages and blocks in the editor.
@@ -49,6 +50,7 @@ final class edit_overview implements \renderable, \templatable {
      */
     public function export_for_template(\renderer_base $output): array {
         $context = $this->cm->context;
+        $questionblocks = new question_blocks($context);
         $pages = array_values($this->manager->get_pages());
         $pagecount = count($pages);
         $pagedata = [];
@@ -58,9 +60,15 @@ final class edit_overview implements \renderable, \templatable {
             $blockcount = count($blocks);
             $blockdata = [];
             foreach ($blocks as $blockindex => $block) {
+                if ($block->type === block_types::QUESTION) {
+                    $preview = $questionblocks->get_question_name($block->id) ?:
+                        get_string('noquestionchosen', 'mod_learningunit');
+                } else {
+                    $preview = shorten_text(html_to_text($block->content, 0, false), 160);
+                }
                 $blockdata[] = [
                     'typename' => block_types::get_name($block->type),
-                    'preview' => shorten_text(html_to_text($block->content, 0, false), 160),
+                    'preview' => $preview,
                     'editurl' => $this->url('/mod/learningunit/editblock.php', ['blockid' => $block->id]),
                     'deleteurl' => $this->url('/mod/learningunit/edit.php', ['action' => 'deleteblock', 'itemid' => $block->id]),
                     'upurl' => $this->action_url('blockup', $block->id),
@@ -96,6 +104,7 @@ final class edit_overview implements \renderable, \templatable {
             'pages' => $pagedata,
             'haspages' => !empty($pagedata),
             'addpageurl' => $this->url('/mod/learningunit/editpage.php', []),
+            'questionbankurl' => (new \moodle_url('/question/edit.php', ['cmid' => $this->cm->id]))->out(false),
             'viewurl' => $this->url('/mod/learningunit/view.php', []),
         ];
     }

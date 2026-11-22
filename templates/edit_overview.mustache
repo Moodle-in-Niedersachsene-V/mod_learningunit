@@ -24,11 +24,13 @@
     * haspages - Whether the unit has pages
     * addpageurl - URL to add a page
     * viewurl - URL of the learner view
+    * questionbankurl - URL of the question bank of the unit
 
     Example context (json):
     {
         "haspages": true,
         "addpageurl": "#",
+        "questionbankurl": "#",
         "viewurl": "#",
         "pages": [
             {
@@ -55,6 +57,7 @@
     <div class="d-flex flex-wrap gap-2 mb-4">
         <a class="btn btn-primary" href="{{addpageurl}}">{{#str}}addpage, mod_learningunit{{/str}}</a>
         <a class="btn btn-secondary" href="{{viewurl}}">{{#str}}previewunit, mod_learningunit{{/str}}</a>
+        <a class="btn btn-secondary" href="{{questionbankurl}}">{{#str}}questionbank, mod_learningunit{{/str}}</a>
     </div>
     {{^haspages}}
         <div class="alert alert-info">{{#str}}nopagesyet, mod_learningunit{{/str}}</div>

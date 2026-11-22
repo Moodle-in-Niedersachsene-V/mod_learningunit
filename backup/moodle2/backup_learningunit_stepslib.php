@@ -23,9 +23,12 @@
  */
 
 /**
- * Backup structure of mod_learningunit: unit, pages, blocks and, with user data, progress.
+ * Backup structure of mod_learningunit.
+ *
+ * Unit, pages, blocks with their question references and, with user data,
+ * progress and attempts with their question usages.
  */
-class backup_learningunit_activity_structure_step extends backup_activity_structure_step {
+class backup_learningunit_activity_structure_step extends backup_questions_activity_structure_step {
     /**
      * Define the structure.
      *
@@ -35,7 +38,7 @@ class backup_learningunit_activity_structure_step extends backup_activity_struct
         $userinfo = $this->get_setting_value('userinfo');
 
         $unit = new backup_nested_element('learningunit', ['id'], [
-            'name', 'intro', 'introformat', 'completionallpages', 'timecreated', 'timemodified',
+            'name', 'intro', 'introformat', 'completionallpages', 'grade', 'requireanswered', 'timecreated', 'timemodified',
         ]);
         $pages = new backup_nested_element('pages');
         $page = new backup_nested_element('page', ['id'], ['title', 'sortorder', 'timecreated', 'timemodified']);
@@ -45,6 +48,10 @@ class backup_learningunit_activity_structure_step extends backup_activity_struct
         ]);
         $views = new backup_nested_element('views');
         $view = new backup_nested_element('view', ['id'], ['userid', 'timeviewed']);
+        $attempts = new backup_nested_element('attempts');
+        $attempt = new backup_nested_element('attempt', ['id'], [
+            'userid', 'uniqueid', 'layout', 'sumgrades', 'maxgrades', 'timecreated', 'timemodified',
+        ]);
 
         $unit->add_child($pages);
         $pages->add_child($page);
@@ -52,15 +59,22 @@ class backup_learningunit_activity_structure_step extends backup_activity_struct
         $blocks->add_child($block);
         $page->add_child($views);
         $views->add_child($view);
+        $unit->add_child($attempts);
+        $attempts->add_child($attempt);
+
+        $this->add_question_references($block, 'mod_learningunit', 'block');
+        $this->add_question_usages($attempt, 'uniqueid');
 
         $unit->set_source_table('learningunit', ['id' => backup::VAR_ACTIVITYID]);
         $page->set_source_table('learningunit_page', ['learningunitid' => backup::VAR_PARENTID], 'sortorder ASC');
         $block->set_source_table('learningunit_block', ['pageid' => backup::VAR_PARENTID], 'sortorder ASC');
         if ($userinfo) {
             $view->set_source_table('learningunit_progress', ['pageid' => backup::VAR_PARENTID]);
+            $attempt->set_source_table('learningunit_attempt', ['learningunitid' => backup::VAR_PARENTID]);
         }
 
         $view->annotate_ids('user', 'userid');
+        $attempt->annotate_ids('user', 'userid');
         $unit->annotate_files('mod_learningunit', 'intro', null);
         $block->annotate_files('mod_learningunit', 'block', 'id');
 

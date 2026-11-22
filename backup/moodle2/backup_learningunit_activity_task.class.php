@@ -37,10 +37,13 @@ class backup_learningunit_activity_task extends backup_activity_task {
     }
 
     /**
-     * One structure step.
+     * The structure step plus the question bank steps every activity using questions needs.
      */
     protected function define_my_steps() {
         $this->add_step(new backup_learningunit_activity_structure_step('learningunit_structure', 'learningunit.xml'));
+        // Include the question categories of the annotated questions and of the module context.
+        $this->add_step(new backup_calculate_question_categories('activity_question_categories'));
+        $this->add_step(new backup_delete_temp_questions('clean_temp_questions'));
     }
 
     /**

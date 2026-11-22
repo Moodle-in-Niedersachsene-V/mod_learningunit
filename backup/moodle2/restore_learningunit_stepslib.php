@@ -28,7 +28,10 @@
  * The inserts below run inside Moodle's restore process, not in an HTTP
  * request; no session key applies.
  */
-class restore_learningunit_activity_structure_step extends restore_activity_structure_step {
+class restore_learningunit_activity_structure_step extends restore_questions_activity_structure_step {
+    /** @var stdClass|null The attempt waiting for its new question usage id. */
+    protected $currentattempt = null;
+
     /**
      * Define the paths to restore.
      *
@@ -38,10 +41,16 @@ class restore_learningunit_activity_structure_step extends restore_activity_stru
         $paths = [
             new restore_path_element('learningunit', '/activity/learningunit'),
             new restore_path_element('learningunit_page', '/activity/learningunit/pages/page'),
-            new restore_path_element('learningunit_block', '/activity/learningunit/pages/page/blocks/block'),
         ];
+        $block = new restore_path_element('learningunit_block', '/activity/learningunit/pages/page/blocks/block');
+        $paths[] = $block;
+        $this->add_question_references($block, $paths);
+
         if ($this->get_setting_value('userinfo')) {
             $paths[] = new restore_path_element('learningunit_view', '/activity/learningunit/pages/page/views/view');
+            $attempt = new restore_path_element('learningunit_attempt', '/activity/learningunit/attempts/attempt');
+            $paths[] = $attempt;
+            $this->add_question_usages($attempt, $paths);
         }
         return $this->prepare_activity_structure($paths);
     }
@@ -91,6 +100,26 @@ class restore_learningunit_activity_structure_step extends restore_activity_stru
     }
 
     /**
+     * Restore the question reference of a question block.
+     *
+     * The core implementation assumes quiz slots; here the item is the block.
+     *
+     * @param array $data The data.
+     */
+    public function process_question_reference($data) {
+        global $DB;
+        $data = (object) $data;
+        $data->usingcontextid = $this->get_mappingid('context', $data->usingcontextid);
+        $data->itemid = $this->get_new_parentid('learningunit_block');
+        $entryid = $this->get_mappingid('question_bank_entry', $data->questionbankentryid);
+        if ($entryid) {
+            $data->questionbankentryid = $entryid;
+        }
+        // phpcs:ignore moodle.Commenting.InlineComment
+        $DB->insert_record('question_references', $data); // nosemgrep: moodle-fehlender-sesskey
+    }
+
+    /**
      * Restore a progress record.
      *
      * @param array $data The data.
@@ -109,10 +138,56 @@ class restore_learningunit_activity_structure_step extends restore_activity_stru
     }
 
     /**
-     * Restore the files.
+     * Remember an attempt; it is inserted when its question usage has been restored.
+     *
+     * @param array $data The data.
+     */
+    protected function process_learningunit_attempt($data) {
+        $data = (object) $data;
+        $data->learningunitid = $this->get_new_parentid('learningunit');
+        $data->userid = $this->get_mappingid('user', $data->userid, 0);
+        $this->currentattempt = $data->userid ? $data : null;
+    }
+
+    /**
+     * Insert the remembered attempt with the id of its restored question usage.
+     *
+     * @param int $newusageid The new question usage id.
+     */
+    protected function inform_new_usage_id($newusageid) {
+        global $DB;
+        if ($this->currentattempt === null) {
+            return;
+        }
+        $data = $this->currentattempt;
+        $data->uniqueid = $newusageid;
+        // phpcs:ignore moodle.Commenting.InlineComment
+        $DB->insert_record('learningunit_attempt', $data); // nosemgrep: moodle-fehlender-sesskey
+        $this->currentattempt = null;
+    }
+
+    /**
+     * Restore files and map the block ids in the attempt layouts.
      */
     protected function after_execute() {
+        global $DB;
+        parent::after_execute();
         $this->add_related_files('mod_learningunit', 'intro', null);
         $this->add_related_files('mod_learningunit', 'block', 'learningunit_block');
+
+        $unitid = $this->get_new_parentid('learningunit');
+        $attempts = $DB->get_records('learningunit_attempt', ['learningunitid' => $unitid], '', 'id, layout');
+        foreach ($attempts as $attempt) {
+            $layout = [];
+            foreach (\mod_learningunit\local\attempt_manager::decode_layout($attempt->layout) as $oldblockid => $slot) {
+                $newblockid = $this->get_mappingid('learningunit_block', $oldblockid);
+                if ($newblockid) {
+                    $layout[$newblockid] = $slot;
+                }
+            }
+            $where = ['id' => $attempt->id];
+            // phpcs:ignore moodle.Commenting.InlineComment
+            $DB->set_field('learningunit_attempt', 'layout', json_encode($layout), $where); // nosemgrep: moodle-fehlender-sesskey
+        }
     }
 }
