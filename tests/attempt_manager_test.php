@@ -19,12 +19,16 @@ namespace mod_learningunit;
 use mod_learningunit\local\attempt_manager;
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
+use mod_learningunit\local\navigation;
+use mod_learningunit\local\page_rules;
+use mod_learningunit\local\progress;
 use mod_learningunit\local\question_blocks;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
+require_once($CFG->libdir . '/completionlib.php');
 require_once($CFG->libdir . '/gradelib.php');
 
 /**
@@ -36,6 +40,7 @@ require_once($CFG->libdir . '/gradelib.php');
  */
 #[CoversClass(attempt_manager::class)]
 #[CoversClass(question_blocks::class)]
+#[CoversClass(navigation::class)]
 final class attempt_manager_test extends \advanced_testcase {
     /** @var \stdClass The course. */
     private \stdClass $course;
@@ -56,9 +61,14 @@ final class attempt_manager_test extends \advanced_testcase {
         parent::setUp();
         $this->resetAfterTest();
         $generator = $this->getDataGenerator();
-        $this->course = $generator->create_course();
+        $this->course = $generator->create_course(['enablecompletion' => 1]);
         $this->student = $generator->create_and_enrol($this->course, 'student');
-        $this->unit = $generator->create_module('learningunit', ['course' => $this->course->id, 'grade' => 10]);
+        $this->unit = $generator->create_module('learningunit', [
+            'course' => $this->course->id,
+            'grade' => 10,
+            'completion' => COMPLETION_TRACKING_AUTOMATIC,
+            'completionend' => 1,
+        ]);
         $this->context = \context_module::instance($this->unit->cmid);
         $this->manager = new content_manager($this->unit, $this->context);
     }
@@ -228,5 +238,101 @@ final class attempt_manager_test extends \advanced_testcase {
 
         $this->assertFalse($DB->record_exists('learningunit_attempt', ['learningunitid' => $this->unit->id]));
         $this->assertFalse($DB->record_exists('question_usages', ['id' => $attempt->uniqueid]));
+    }
+
+    /**
+     * Build the branching example: an entry test on page 1 decides whether page 2 is skipped.
+     *
+     * @return array [page 1, page 2, page 3, block ids by page]
+     */
+    private function create_branching_unit(): array {
+        [$page1, $block1] = $this->create_question_page($this->create_question());
+        [$page2, $block2] = $this->create_question_page($this->create_question());
+        [$page3, $block3] = $this->create_question_page($this->create_question());
+        $this->manager->set_page_rule($page1, $page1, 100, $page3, page_rules::NEXT);
+        return [$page1, $page2, $page3, [$page1 => $block1, $page2 => $block2, $page3 => $block3]];
+    }
+
+    /**
+     * Work on a page as the student: view it, add its questions and answer them.
+     *
+     * @param attempt_manager $attemptmanager The attempt manager.
+     * @param int $pageid The page.
+     * @param int $answer 1 for true (correct), 0 for false.
+     */
+    private function work_on_page(attempt_manager $attemptmanager, int $pageid, int $answer): void {
+        (new progress($this->unit))->record_view($this->student->id, $pageid);
+        $attempt = $attemptmanager->get_or_create_attempt($this->student->id);
+        $quba = $attemptmanager->load_usage($attempt);
+        $slots = $attemptmanager->ensure_slots($attempt, $quba, $this->manager->get_question_blocks($pageid));
+        foreach ($slots as $slot) {
+            $this->answer($attemptmanager, $attemptmanager->get_attempt($this->student->id), $slot, $answer);
+        }
+    }
+
+    /**
+     * Passing the entry test jumps over page 2; its question does not count and the end is reached on page 3.
+     */
+    public function test_rule_skips_page_and_its_question(): void {
+        [$page1, $page2, $page3] = $this->create_branching_unit();
+        $attemptmanager = new attempt_manager($this->unit, $this->context);
+
+        $navigation = navigation::for_user($this->unit, $this->context, $this->student->id, false, true);
+        $this->assertSame([$page1], $navigation->get_reachable_pageids());
+        $this->assertNull($navigation->get_next_target($page1));
+
+        $this->work_on_page($attemptmanager, $page1, 1);
+        $navigation = navigation::for_user($this->unit, $this->context, $this->student->id, false, true);
+        $this->assertSame($page3, $navigation->get_next_target($page1));
+        $this->assertSame([$page1, $page3], $navigation->get_reachable_pageids());
+        $this->assertSame([$page2], $navigation->get_skipped_pageids());
+        $this->assertFalse($navigation->has_reached_end());
+
+        $this->work_on_page($attemptmanager, $page3, 1);
+        $navigation = navigation::for_user($this->unit, $this->context, $this->student->id, false, true);
+        $this->assertTrue($navigation->has_reached_end());
+        $this->assertSame($page1, $navigation->get_previous_target($page3));
+
+        $attempt = $attemptmanager->get_attempt($this->student->id);
+        $this->assertEquals(2, (float) $attempt->maxgrades);
+        $this->assertEquals(2, (float) $attempt->sumgrades);
+        $grades = grade_get_grades($this->course->id, 'mod', 'learningunit', $this->unit->id, $this->student->id);
+        $this->assertEquals(10, (float) $grades->items[0]->grades[$this->student->id]->grade);
+
+        $completion = new \mod_learningunit\completion\custom_completion(
+            get_fast_modinfo($this->course)->get_cm($this->unit->cmid),
+            (int) $this->student->id
+        );
+        $this->assertSame(COMPLETION_COMPLETE, $completion->get_state('completionend'));
+    }
+
+    /**
+     * Failing the entry test leads to page 2; nothing is skipped.
+     */
+    public function test_rule_fail_goes_to_next_page(): void {
+        [$page1, $page2] = $this->create_branching_unit();
+        $attemptmanager = new attempt_manager($this->unit, $this->context);
+
+        $this->work_on_page($attemptmanager, $page1, 0);
+        $navigation = navigation::for_user($this->unit, $this->context, $this->student->id, false, true);
+        $this->assertSame($page2, $navigation->get_next_target($page1));
+        $this->assertSame([], $navigation->get_skipped_pageids());
+    }
+
+    /**
+     * With free navigation rules are not used: every page is open and nothing is skipped.
+     */
+    public function test_rule_not_used_with_free_navigation(): void {
+        global $DB;
+        [$page1, $page2, $page3] = $this->create_branching_unit();
+        $DB->set_field('learningunit', 'navigation', navigation::FREE, ['id' => $this->unit->id]);
+        $this->unit->navigation = navigation::FREE;
+        $attemptmanager = new attempt_manager($this->unit, $this->context);
+
+        $this->work_on_page($attemptmanager, $page1, 1);
+        $navigation = navigation::for_user($this->unit, $this->context, $this->student->id, false, true);
+        $this->assertSame([$page1, $page2, $page3], $navigation->get_reachable_pageids());
+        $this->assertSame($page2, $navigation->get_next_target($page1));
+        $this->assertSame([], $navigation->get_skipped_pageids());
     }
 }

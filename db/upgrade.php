@@ -86,5 +86,27 @@ function xmldb_learningunit_upgrade(int $oldversion): bool {
         upgrade_mod_savepoint(true, 2026112209, 'learningunit');
     }
 
+    if ($oldversion < 2026112210) {
+        // Page rules (branching) and the completion rule "end of the unit reached".
+        $table = new xmldb_table('learningunit_page');
+        $fields = [
+            new xmldb_field('rulesource', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'sortorder'),
+            new xmldb_field('rulethreshold', XMLDB_TYPE_INTEGER, '3', null, XMLDB_NOTNULL, null, '0', 'rulesource'),
+            new xmldb_field('rulepass', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'rulethreshold'),
+            new xmldb_field('rulefail', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'rulepass'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+        $table = new xmldb_table('learningunit');
+        $field = new xmldb_field('completionend', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'navigation');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_mod_savepoint(true, 2026112210, 'learningunit');
+    }
+
     return true;
 }

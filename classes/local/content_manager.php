@@ -116,6 +116,49 @@ final class content_manager {
     }
 
     /**
+     * Set or remove the rule of a page.
+     *
+     * @param int $pageid The page.
+     * @param int $sourceid Page whose questions decide, 0 to remove the rule.
+     * @param int $threshold Required marks in percent (0 to 100).
+     * @param int $pass Target when reached: page id, page_rules::NEXT or page_rules::END.
+     * @param int $fail Target otherwise.
+     * @throws \moodle_exception If a page does not belong to this unit or the source lies after the page.
+     */
+    public function set_page_rule(int $pageid, int $sourceid, int $threshold, int $pass, int $fail): void {
+        global $DB;
+        $page = $this->get_page($pageid);
+        $record = (object) [
+            'id' => $page->id,
+            'rulesource' => 0,
+            'rulethreshold' => 0,
+            'rulepass' => page_rules::NEXT,
+            'rulefail' => page_rules::NEXT,
+            'timemodified' => time(),
+        ];
+        if ($sourceid > 0) {
+            $source = $this->get_page($sourceid);
+            if ((int) $source->sortorder > (int) $page->sortorder) {
+                throw new \moodle_exception('error:rulesourceafterpage', 'mod_learningunit');
+            }
+            foreach ([$pass, $fail] as $target) {
+                if ($target > 0) {
+                    $this->get_page($target);
+                }
+                if ($target === (int) $page->id || $target < page_rules::END) {
+                    throw new \moodle_exception('error:ruletarget', 'mod_learningunit');
+                }
+            }
+            $record->rulesource = $source->id;
+            $record->rulethreshold = max(0, min(100, $threshold));
+            $record->rulepass = $pass;
+            $record->rulefail = $fail;
+        }
+        $DB->update_record('learningunit_page', $record);
+        $this->trigger_event('pageupdated', $page->id);
+    }
+
+    /**
      * Delete a page with its blocks, files and progress records.
      *
      * @param int $pageid The page id.
@@ -131,6 +174,19 @@ final class content_manager {
         $DB->delete_records('learningunit_block', ['pageid' => $page->id]);
         $DB->delete_records('learningunit_progress', ['pageid' => $page->id]);
         $DB->delete_records('learningunit_page', ['id' => $page->id]);
+        // Rules that use the deleted page: as source the rule is removed, as target it becomes "next page".
+        $params = ['learningunitid' => $this->learningunit->id, 'pageid' => $page->id];
+        $DB->execute(
+            'UPDATE {learningunit_page} SET rulesource = 0, rulethreshold = 0, rulepass = 0, rulefail = 0
+              WHERE learningunitid = :learningunitid AND rulesource = :pageid',
+            $params
+        );
+        foreach (['rulepass', 'rulefail'] as $field) {
+            $DB->set_field('learningunit_page', $field, page_rules::NEXT, [
+                'learningunitid' => $this->learningunit->id,
+                $field => $page->id,
+            ]);
+        }
         $this->renumber('learningunit_page', ['learningunitid' => $this->learningunit->id]);
         $transaction->allow_commit();
         $this->trigger_event('pagedeleted', $page->id);

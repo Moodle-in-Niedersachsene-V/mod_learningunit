@@ -20,6 +20,8 @@ use mod_learningunit\local\block_layout;
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
 use mod_learningunit\local\media_block;
+use mod_learningunit\local\navigation;
+use mod_learningunit\local\page_rules;
 
 /**
  * One page of a learning unit as learners see it.
@@ -45,7 +47,7 @@ final class view_page implements \renderable, \templatable {
      * @param int[] $slots Slots of the questions on this page.
      * @param bool $canattempt Whether the user may answer questions.
      * @param bool $nextlocked Whether the next page waits for the questions of this page.
-     * @param int[]|null $reachablepageids Pages the user may open; null for all pages.
+     * @param navigation|null $navigation Navigation of the user; null for free navigation.
      */
     public function __construct(
         /** @var \cm_info The course module. */
@@ -68,8 +70,8 @@ final class view_page implements \renderable, \templatable {
         private readonly bool $canattempt = true,
         /** @var bool Whether the next page waits for the questions of this page. */
         private readonly bool $nextlocked = false,
-        /** @var int[]|null Pages the user may open; null for all pages. */
-        private readonly ?array $reachablepageids = null,
+        /** @var navigation|null Navigation of the user; null for free navigation. */
+        private readonly ?navigation $navigation = null,
     ) {
     }
 
@@ -84,7 +86,6 @@ final class view_page implements \renderable, \templatable {
         $pageids = array_map('intval', array_keys($this->pages));
         $position = array_search((int) $this->page->id, $pageids, true);
         $count = count($pageids);
-        $viewedcount = count(array_intersect($pageids, $this->viewedpageids));
 
         $blocks = [];
         foreach ($this->blocks as $block) {
@@ -124,7 +125,13 @@ final class view_page implements \renderable, \templatable {
             ];
         }
 
-        $reachable = $this->reachablepageids === null ? $pageids : array_map('intval', $this->reachablepageids);
+        $navigation = $this->navigation ?? new navigation(navigation::FREE, $pageids, $this->viewedpageids);
+        $reachable = $navigation->get_reachable_pageids();
+        $skipped = $navigation->get_skipped_pageids();
+        // Progress counts the pages on the way of the learner: skipped pages are left out.
+        $relevant = array_values(array_diff($pageids, $skipped));
+        $relevantcount = count($relevant);
+        $viewedcount = count(array_intersect($relevant, $this->viewedpageids));
         $toc = [];
         foreach ($this->pages as $tocpage) {
             $tocpageid = (int) $tocpage->id;
@@ -136,32 +143,38 @@ final class view_page implements \renderable, \templatable {
                 'url' => $isreachable && !$iscurrent ? $this->page_url($tocpageid) : '',
                 'iscurrent' => $iscurrent,
                 'isviewed' => in_array($tocpageid, $this->viewedpageids, true),
-                'islocked' => !$isreachable,
+                'islocked' => !$isreachable && !in_array($tocpageid, $skipped, true),
+                'isskipped' => !$isreachable && in_array($tocpageid, $skipped, true),
             ];
         }
 
-        $hasnext = $position < $count - 1;
+        $current = (int) $this->page->id;
+        $next = $navigation->get_next_target($current);
+        $previous = $navigation->get_previous_target($current);
+        $nextlocked = $next === null || ($this->nextlocked && $next !== page_rules::END);
+        $hasnext = !$nextlocked && $next !== page_rules::END;
         return [
             'toc' => $toc,
             'hastoc' => $count > 1,
             'pagetitle' => format_string($this->page->title, true, ['context' => $context]),
             'pagenumber' => $position + 1,
             'pagecount' => $count,
-            'progress' => $count ? (int) round($viewedcount * 100 / $count) : 0,
+            'progress' => $relevantcount ? (int) round($viewedcount * 100 / $relevantcount) : 0,
             'viewedcount' => $viewedcount,
+            'relevantcount' => $relevantcount,
             'blocks' => $blocks,
             'hasblocks' => !empty($blocks),
             'hasquestions' => !empty($this->slots),
-            'formaction' => $this->page_url((int) $this->page->id),
+            'formaction' => $this->page_url($current),
             'sesskey' => sesskey(),
             'slots' => implode(',', $this->slots),
-            'hasprev' => $position > 0,
-            'prevurl' => $position > 0 ? $this->page_url($pageids[$position - 1]) : '',
-            'hasnext' => $hasnext && !$this->nextlocked,
-            'nextlocked' => $hasnext && $this->nextlocked,
-            'nexturl' => $hasnext ? $this->page_url($pageids[$position + 1]) : '',
-            'islast' => $position === $count - 1,
-            'allviewed' => $count > 0 && $viewedcount === $count,
+            'hasprev' => $previous !== null,
+            'prevurl' => $previous !== null ? $this->page_url($previous) : '',
+            'hasnext' => $hasnext,
+            'nextlocked' => $nextlocked,
+            'nexturl' => $hasnext ? $this->page_url($next) : '',
+            'islast' => $next === page_rules::END,
+            'endreached' => $navigation->has_reached_end(),
             'canmanage' => $this->canmanage,
             'editurl' => (new \moodle_url('/mod/learningunit/edit.php', ['id' => $this->cm->id]))->out(false),
         ];

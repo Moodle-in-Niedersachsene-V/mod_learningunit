@@ -4,7 +4,7 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance through the Moodle AI subsystem follows in a later
 version (companion plugin `aiplacement_aiauthoring`).
 
-## Status: build 2026112209 (release 0.5.0, alpha) – stage 1e
+## Status: build 2026112210 (release 0.6.0, alpha) – stage 1f
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)
@@ -35,6 +35,13 @@ version (companion plugin `aiplacement_aiauthoring`).
   - **Free**: every page can be opened from the table of contents; learners choose where to start
   - Teachers and guests can always open every page
 - Optional rule (guided navigation): next page only after the questions of the current page are finished
+- Next-page rules (guided navigation, button *Next-page rule* per page in the editor): the questions of this
+  page or an earlier page (for example an entry test on page 1) decide where learners continue: if at least
+  X % of the marks are reached go to page A, otherwise to page B (or the next page, or the end of the unit).
+  Pages jumped over are marked as skipped in the table of contents; their questions do not count for the
+  grade and the progress bar leaves them out. With free navigation rules are not used.
+- Completion rules: *View all pages* and *Reach the end of the unit* (last page, or a page whose rule leads
+  to the end; skipped pages are not needed)
 - One attempt per learner; marks of all question blocks are scaled to the maximum grade and written to the gradebook
 - Backup and restore (pages, blocks, files, question bank and question references; progress and attempts with
   user data), course reset, privacy API (progress, attempts, answers via the question engine)
@@ -42,8 +49,7 @@ version (companion plugin `aiplacement_aiauthoring`).
   loaded from other servers (for example after copying text from a website)
 - Events for every change of the content
 
-Planned next builds: branching rules (e.g. an entry test on page 1
-decides the way; questions on skipped pages do not count) with the completion rule "last page reached", copying questions to the course question bank, AI assistance (texts, questions,
+Planned next builds: copying questions to the course question bank, AI assistance (texts, questions,
 AI images with CC0 licence and the label "AI generated"), export (`.lu.zip`, SCORM 1.2).
 
 ## Requirements

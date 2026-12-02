@@ -177,6 +177,23 @@ class restore_learningunit_activity_structure_step extends restore_questions_act
         $this->add_related_files('mod_learningunit', 'block', 'learningunit_block');
 
         $unitid = $this->get_new_parentid('learningunit');
+
+        // Page rules point to pages: map them to the new page ids.
+        $pages = $DB->get_records('learningunit_page', ['learningunitid' => $unitid], '', 'id, rulesource, rulepass, rulefail');
+        foreach ($pages as $page) {
+            $update = ['id' => $page->id];
+            foreach (['rulesource', 'rulepass', 'rulefail'] as $field) {
+                $old = (int) $page->$field;
+                if ($old > 0) {
+                    $update[$field] = (int) $this->get_mappingid('learningunit_page', $old);
+                }
+            }
+            if (count($update) > 1) {
+                // phpcs:ignore moodle.Commenting.InlineComment
+                $DB->update_record('learningunit_page', (object) $update); // nosemgrep: moodle-fehlender-sesskey
+            }
+        }
+
         $attempts = $DB->get_records('learningunit_attempt', ['learningunitid' => $unitid], '', 'id, layout');
         foreach ($attempts as $attempt) {
             $layout = [];

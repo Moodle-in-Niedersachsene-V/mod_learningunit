@@ -20,7 +20,7 @@
     Editor overview: pages with their blocks.
 
     Context variables required for this template:
-    * pages - Pages with number, title, blocks (with warnings), addblock and action urls
+    * pages - Pages with number, title, blocks (with warnings), addblock, action urls, rulesummary and rulewarning
     * haspages - Whether the unit has pages
     * addpageurl - URL to add a page
     * viewurl - URL of the learner view
@@ -37,6 +37,9 @@
                 "number": 1,
                 "title": "What plants need",
                 "editurl": "#",
+                "ruleurl": "#",
+                "rulesummary": "Page 1 at least 80 %: Page 3, otherwise: next page",
+                "rulewarning": false,
                 "deleteurl": "#",
                 "previewurl": "#",
                 "upurl": "#",
@@ -70,12 +73,19 @@
                 <div class="d-flex flex-wrap gap-1">
                     <a class="btn btn-sm btn-outline-secondary" href="{{editurl}}">{{#str}}renamepage, mod_learningunit{{/str}}</a>
                     <a class="btn btn-sm btn-outline-secondary" href="{{previewurl}}">{{#str}}preview, mod_learningunit{{/str}}</a>
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ruleurl}}">{{#str}}editrule, mod_learningunit{{/str}}</a>
                     {{#canup}}<a class="btn btn-sm btn-outline-secondary" href="{{upurl}}">{{#str}}moveup, mod_learningunit{{/str}}</a>{{/canup}}
                     {{#candown}}<a class="btn btn-sm btn-outline-secondary" href="{{downurl}}">{{#str}}movedown, mod_learningunit{{/str}}</a>{{/candown}}
                     <a class="btn btn-sm btn-outline-danger" href="{{deleteurl}}">{{#str}}deletepage, mod_learningunit{{/str}}</a>
                 </div>
             </div>
             <div class="card-body">
+                {{#rulesummary}}
+                    <div class="alert {{#rulewarning}}alert-warning{{/rulewarning}}{{^rulewarning}}alert-secondary{{/rulewarning}} py-2 small">
+                        <strong>{{#str}}rule, mod_learningunit{{/str}}:</strong> {{rulesummary}}
+                        {{#rulewarning}}<div>{{#str}}rulenotusable, mod_learningunit{{/str}}</div>{{/rulewarning}}
+                    </div>
+                {{/rulesummary}}
                 {{#blocks}}
                     <div class="border rounded p-2 mb-2 d-flex flex-wrap justify-content-between align-items-start gap-2">
                         <div class="mod-learningunit-blockpreview">

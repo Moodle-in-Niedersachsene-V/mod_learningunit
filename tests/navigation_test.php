@@ -18,6 +18,7 @@ namespace mod_learningunit;
 
 use mod_learningunit\local\content_manager;
 use mod_learningunit\local\navigation;
+use mod_learningunit\local\page_rules;
 use mod_learningunit\local\progress;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -29,6 +30,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[CoversClass(navigation::class)]
+#[CoversClass(page_rules::class)]
 final class navigation_test extends \advanced_testcase {
     /**
      * Guided: the first page, viewed pages and the page after a viewed page are open.
@@ -99,5 +101,84 @@ final class navigation_test extends \advanced_testcase {
         $unit->navigation = navigation::FREE;
         $this->assertSame([$first, $second, $third], navigation::for_user($unit, $context, $student->id, false, true)
             ->get_reachable_pageids());
+    }
+
+    /**
+     * A decided rule jumps over pages; an open rule closes the way; END ends the unit.
+     */
+    public function test_rules(): void {
+        // Page 10 leads to 30: page 20 is skipped once page 10 has been viewed.
+        $navigation = new navigation(navigation::GUIDED, [10, 20, 30, 40], [10], [], [10 => 30]);
+        $this->assertSame([10, 30], $navigation->get_reachable_pageids());
+        $this->assertSame([20], $navigation->get_skipped_pageids());
+        $this->assertSame(30, $navigation->get_next_target(10));
+        $this->assertSame(10, $navigation->get_previous_target(30));
+
+        // Not decided yet: the way stops on page 10.
+        $navigation = new navigation(navigation::GUIDED, [10, 20, 30], [10], [], [10 => null]);
+        $this->assertSame([10], $navigation->get_reachable_pageids());
+        $this->assertNull($navigation->get_next_target(10));
+        $this->assertSame([], $navigation->get_skipped_pageids());
+
+        // A rule leading to the end: later pages are skipped, the end is reached.
+        $navigation = new navigation(navigation::GUIDED, [10, 20, 30], [10, 20], [], [20 => page_rules::END]);
+        $this->assertTrue($navigation->has_reached_end());
+        $this->assertSame([30], $navigation->get_skipped_pageids());
+        $this->assertSame(page_rules::END, $navigation->get_next_target(20));
+
+        // Without rules the end is the last page.
+        $navigation = new navigation(navigation::GUIDED, [10, 20], [10]);
+        $this->assertFalse($navigation->has_reached_end());
+        $navigation = new navigation(navigation::GUIDED, [10, 20], [10, 20]);
+        $this->assertTrue($navigation->has_reached_end());
+        $this->assertSame(page_rules::END, $navigation->get_next_target(20));
+
+        // Free navigation ignores decisions.
+        $navigation = new navigation(navigation::FREE, [10, 20, 30], [10], [], [10 => 30]);
+        $this->assertSame(20, $navigation->get_next_target(10));
+        $this->assertSame([], $navigation->get_skipped_pageids());
+        $this->assertFalse($navigation->has_reached_end());
+    }
+
+    /**
+     * Rules: usable only with an earlier or the same source page and existing targets.
+     */
+    public function test_page_rules(): void {
+        $page = (object) ['id' => 20, 'rulesource' => 10, 'rulethreshold' => 80, 'rulepass' => 40, 'rulefail' => 0];
+        $this->assertTrue(page_rules::is_usable($page, [10, 20, 30, 40]));
+        $this->assertFalse(page_rules::is_usable($page, [20, 10, 30, 40]));
+        $this->assertFalse(page_rules::is_usable($page, [10, 20, 30]));
+        $this->assertSame(40, page_rules::decide($page, 80.0));
+        $this->assertSame(page_rules::NEXT, page_rules::decide($page, 79.9));
+        $this->assertSame(30, page_rules::resolve(page_rules::NEXT, 20, [10, 20, 30]));
+        $this->assertSame(page_rules::END, page_rules::resolve(page_rules::NEXT, 30, [10, 20, 30]));
+        $this->assertFalse(page_rules::has_rule((object) ['id' => 1, 'rulesource' => 0]));
+    }
+
+    /**
+     * Deleting a page removes rules that use it as source and turns it as target into "next page".
+     */
+    public function test_delete_page_cleans_rules(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $unit = $this->getDataGenerator()->create_module('learningunit', ['course' => $course->id]);
+        $manager = new content_manager($unit, \context_module::instance($unit->cmid));
+        $first = $manager->add_page('One');
+        $second = $manager->add_page('Two');
+        $third = $manager->add_page('Three');
+        $manager->set_page_rule($second, $first, 50, $third, page_rules::END);
+        $manager->set_page_rule($third, $second, 50, $first, $second);
+
+        $manager->delete_page($first);
+        $page = $DB->get_record('learningunit_page', ['id' => $second]);
+        $this->assertEquals(0, $page->rulesource);
+        $page = $DB->get_record('learningunit_page', ['id' => $third]);
+        $this->assertEquals($second, $page->rulesource);
+        $this->assertEquals(page_rules::NEXT, $page->rulepass);
+        $this->assertEquals($second, $page->rulefail);
+
+        $this->expectException(\moodle_exception::class);
+        $manager->set_page_rule($second, $third, 50, page_rules::NEXT, page_rules::NEXT);
     }
 }

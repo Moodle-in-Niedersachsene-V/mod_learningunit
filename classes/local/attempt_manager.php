@@ -183,6 +183,41 @@ final class attempt_manager {
     }
 
     /**
+     * Result of the questions of one page, for page rules.
+     *
+     * @param \stdClass|null $attempt The attempt, null if the user has none.
+     * @param \question_usage_by_activity|null $quba The usage of the attempt.
+     * @param \stdClass[] $blocks The question blocks of the page.
+     * @return array ['questions' => int usable questions, 'finished' => bool all finished, 'percent' => float]
+     */
+    public function get_page_result(?\stdClass $attempt, ?\question_usage_by_activity $quba, array $blocks): array {
+        $layout = $attempt ? self::decode_layout($attempt->layout) : [];
+        $references = new question_blocks($this->context);
+        $questions = 0;
+        $finished = true;
+        $mark = 0.0;
+        $max = 0.0;
+        foreach ($blocks as $block) {
+            $slot = $layout[(int) $block->id] ?? null;
+            if (!$slot && !$references->get_questionid((int) $block->id)) {
+                continue;
+            }
+            $questions++;
+            if (!$slot || !$quba || !$quba->get_question_state($slot)->is_finished()) {
+                $finished = false;
+                continue;
+            }
+            $mark += (float) $quba->get_question_mark($slot);
+            $max += (float) $quba->get_question_max_mark($slot);
+        }
+        return [
+            'questions' => $questions,
+            'finished' => $questions > 0 && $finished,
+            'percent' => $max > 0 ? $mark * 100 / $max : 100.0,
+        ];
+    }
+
+    /**
      * Pages with questions that are not finished yet.
      *
      * A question that has not been added to the attempt yet counts as unfinished;
@@ -287,11 +322,14 @@ final class attempt_manager {
     private function store_grades(\stdClass $attempt, \question_usage_by_activity $quba): void {
         global $DB;
         $manager = new content_manager($this->learningunit, $this->context);
-        $existing = array_map('intval', array_keys($manager->get_all_question_blocks()));
+        $existing = $manager->get_all_question_blocks();
+        // Questions on pages that a page rule jumped over do not count.
+        $skipped = navigation::for_user($this->learningunit, $this->context, (int) $attempt->userid, false, true)
+            ->get_skipped_pageids();
         $sum = 0.0;
         $max = 0.0;
         foreach (self::decode_layout($attempt->layout) as $blockid => $slot) {
-            if (!in_array($blockid, $existing, true)) {
+            if (!isset($existing[$blockid]) || in_array((int) $existing[$blockid]->pageid, $skipped, true)) {
                 continue;
             }
             $max += (float) $quba->get_question_max_mark($slot);

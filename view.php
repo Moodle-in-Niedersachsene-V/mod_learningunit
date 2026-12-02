@@ -103,6 +103,11 @@ if ($questionblocks && $canattempt) {
     if ($slots && data_submitted()) {
         require_sesskey();
         $attemptmanager->process($attempt, $quba);
+        // Answers can decide a page rule and so lead to the end of the unit.
+        $completion = new completion_info($course);
+        if ($completion->is_enabled($cm) && $unit->completionend) {
+            $completion->update_state($cm, COMPLETION_UNKNOWN, $USER->id);
+        }
         redirect($PAGE->url);
     }
 
@@ -117,11 +122,10 @@ if ($questionblocks && $canattempt) {
         && !$attemptmanager->are_finished($quba, array_values($slots));
 }
 
-if (!isguestuser() && $progress->record_view($USER->id, $page->id)) {
-    $completion = new completion_info($course);
-    if ($completion->is_enabled($cm) && $unit->completionallpages) {
-        $completion->update_state($cm, COMPLETION_UNKNOWN, $USER->id);
-    }
+$isnewview = !isguestuser() && $progress->record_view($USER->id, $page->id);
+$completion = new completion_info($course);
+if ($isnewview && $completion->is_enabled($cm) && ($unit->completionallpages || $unit->completionend)) {
+    $completion->update_state($cm, COMPLETION_UNKNOWN, $USER->id);
 }
 
 // Table of contents after this view and the answers have been saved.
@@ -138,7 +142,7 @@ $renderable = new view_page(
     array_values($slots),
     $canattempt,
     $nextlocked,
-    $navigation->get_reachable_pageids()
+    $navigation
 );
 
 echo $OUTPUT->header();

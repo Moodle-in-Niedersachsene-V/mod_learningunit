@@ -20,6 +20,7 @@ use mod_learningunit\local\block_layout;
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
 use mod_learningunit\local\media_block;
+use mod_learningunit\local\page_rules;
 use mod_learningunit\local\question_blocks;
 
 /**
@@ -55,7 +56,9 @@ final class edit_overview implements \renderable, \templatable {
         $context = $this->cm->context;
         $externalhelp = $output->help_icon('externalimages', 'mod_learningunit');
         $questionblocks = new question_blocks($context);
-        $pages = array_values($this->manager->get_pages());
+        $pagesbyid = $this->manager->get_pages();
+        $pageids = array_map('intval', array_keys($pagesbyid));
+        $pages = array_values($pagesbyid);
         $pagecount = count($pages);
         $pagedata = [];
 
@@ -111,6 +114,9 @@ final class edit_overview implements \renderable, \templatable {
                 'hasblocks' => !empty($blockdata),
                 'addblock' => $addblock,
                 'editurl' => $this->url('/mod/learningunit/editpage.php', ['pageid' => $page->id]),
+                'ruleurl' => $this->url('/mod/learningunit/editrule.php', ['pageid' => $page->id]),
+                'rulesummary' => page_rules::describe($page, $pagesbyid),
+                'rulewarning' => page_rules::has_rule($page) && !page_rules::is_usable($page, $pageids),
                 'deleteurl' => $this->url('/mod/learningunit/edit.php', ['action' => 'deletepage', 'itemid' => $page->id]),
                 'previewurl' => $this->url('/mod/learningunit/view.php', ['pageid' => $page->id]),
                 'upurl' => $this->action_url('pageup', $page->id),

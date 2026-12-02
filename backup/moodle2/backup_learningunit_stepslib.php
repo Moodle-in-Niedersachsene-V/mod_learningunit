@@ -39,10 +39,12 @@ class backup_learningunit_activity_structure_step extends backup_questions_activ
 
         $unit = new backup_nested_element('learningunit', ['id'], [
             'name', 'intro', 'introformat', 'completionallpages', 'grade', 'requireanswered', 'navigation',
-            'timecreated', 'timemodified',
+            'completionend', 'timecreated', 'timemodified',
         ]);
         $pages = new backup_nested_element('pages');
-        $page = new backup_nested_element('page', ['id'], ['title', 'sortorder', 'timecreated', 'timemodified']);
+        $page = new backup_nested_element('page', ['id'], [
+            'title', 'sortorder', 'rulesource', 'rulethreshold', 'rulepass', 'rulefail', 'timecreated', 'timemodified',
+        ]);
         $blocks = new backup_nested_element('blocks');
         $block = new backup_nested_element('block', ['id'], [
             'type', 'content', 'contentformat', 'sortorder', 'width', 'timecreated', 'timemodified',

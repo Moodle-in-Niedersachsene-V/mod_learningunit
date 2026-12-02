@@ -62,6 +62,7 @@ function learningunit_add_instance($data, $mform = null) {
     $data->timecreated = time();
     $data->timemodified = $data->timecreated;
     $data->completionallpages = empty($data->completionallpages) ? 0 : 1;
+    $data->completionend = empty($data->completionend) ? 0 : 1;
     $data->requireanswered = empty($data->requireanswered) ? 0 : 1;
     $data->navigation = (int) ($data->navigation ?? 0) === \mod_learningunit\local\navigation::FREE ? 1 : 0;
     $data->grade = isset($data->grade) ? max(0, (int) $data->grade) : 100;
@@ -82,6 +83,7 @@ function learningunit_update_instance($data, $mform = null) {
     $data->id = $data->instance;
     $data->timemodified = time();
     $data->completionallpages = empty($data->completionallpages) ? 0 : 1;
+    $data->completionend = empty($data->completionend) ? 0 : 1;
     $data->requireanswered = empty($data->requireanswered) ? 0 : 1;
     $data->navigation = (int) ($data->navigation ?? 0) === \mod_learningunit\local\navigation::FREE ? 1 : 0;
     $data->grade = isset($data->grade) ? max(0, (int) $data->grade) : 100;
@@ -137,7 +139,7 @@ function learningunit_get_coursemodule_info($coursemodule) {
     $unit = $DB->get_record(
         'learningunit',
         ['id' => $coursemodule->instance],
-        'id, name, intro, introformat, completionallpages'
+        'id, name, intro, introformat, completionallpages, completionend'
     );
     if (!$unit) {
         return false;
@@ -149,6 +151,7 @@ function learningunit_get_coursemodule_info($coursemodule) {
     }
     if ($coursemodule->completion == COMPLETION_TRACKING_AUTOMATIC) {
         $info->customdata['customcompletionrules']['completionallpages'] = $unit->completionallpages;
+        $info->customdata['customcompletionrules']['completionend'] = $unit->completionend;
     }
     return $info;
 }
@@ -166,6 +169,9 @@ function mod_learningunit_get_completion_active_rule_descriptions($cm) {
     $descriptions = [];
     if (!empty($cm->customdata['customcompletionrules']['completionallpages'])) {
         $descriptions[] = get_string('completionallpages', 'mod_learningunit');
+    }
+    if (!empty($cm->customdata['customcompletionrules']['completionend'])) {
+        $descriptions[] = get_string('completionend', 'mod_learningunit');
     }
     return $descriptions;
 }

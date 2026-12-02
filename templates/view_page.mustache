@@ -23,20 +23,20 @@
     If the page contains questions, the page content is wrapped in the response form of the question engine.
 
     Context variables required for this template:
-    * toc - Pages with number, title, url (empty if current or locked), iscurrent, isviewed, islocked
+    * toc - Pages with number, title, url (empty if current or locked), iscurrent, isviewed, islocked, isskipped
     * hastoc - Whether the table of contents is shown (more than one page)
     * pagetitle - Formatted page title
     * pagenumber - Number of this page
     * pagecount - Number of pages
     * progress - Viewed pages in percent
-    * viewedcount - Number of viewed pages
+    * viewedcount, relevantcount - Viewed pages and pages on the way of the learner (without skipped pages)
     * blocks - Blocks with istext, isnote, ismedia, isquestion, html and width (columns of twelve)
     * hasblocks - Whether the page has blocks
     * hasquestions - Whether the page contains questions the user can answer
     * formaction, sesskey, slots - Response form of the question engine
     * hasprev, prevurl, hasnext, nexturl, nextlocked - Navigation
-    * islast - Whether this is the last page
-    * allviewed - Whether all pages have been viewed
+    * islast - Whether the unit ends after this page
+    * endreached - Whether the learner has reached the end of the unit
     * canmanage, editurl - Link to the editor
 
     Example context (json):
@@ -44,7 +44,7 @@
         "toc": [
             {"number": 1, "title": "Start", "url": "#", "iscurrent": false, "isviewed": true, "islocked": false},
             {"number": 2, "title": "What plants need", "url": "", "iscurrent": true, "isviewed": true, "islocked": false},
-            {"number": 3, "title": "Test", "url": "", "iscurrent": false, "isviewed": false, "islocked": true}
+            {"number": 3, "title": "Test", "url": "", "iscurrent": false, "isviewed": false, "islocked": true, "isskipped": false}
         ],
         "hastoc": true,
         "pagetitle": "What plants need",
@@ -52,6 +52,7 @@
         "pagecount": 5,
         "progress": 40,
         "viewedcount": 2,
+        "relevantcount": 5,
         "blocks": [
             {"istext": true, "width": 6, "html": "<p>Plants need light, water and carbon dioxide.</p>"},
             {"isnote": true, "width": 6, "html": "<p>Light + water + carbon dioxide = sugar + oxygen</p>"},
@@ -68,7 +69,7 @@
         "nextlocked": true,
         "nexturl": "#",
         "islast": false,
-        "allviewed": false,
+        "endreached": false,
         "canmanage": true,
         "editurl": "#"
     }
@@ -91,12 +92,13 @@
                             <span class="mod-learningunit-tocicon">
                                 {{#islocked}}{{#pix}}t/locked, core, {{#str}}pagelocked, mod_learningunit{{/str}}{{/pix}}{{/islocked}}
                                 {{^islocked}}{{#isviewed}}{{#pix}}i/checked, core, {{#str}}pageviewed, mod_learningunit{{/str}}{{/pix}}{{/isviewed}}{{/islocked}}
+                                {{#isskipped}}{{#pix}}i/navigationitem, core, {{#str}}pageskipped, mod_learningunit{{/str}}{{/pix}}{{/isskipped}}
                             </span>
                             {{#url}}
                                 <a href="{{url}}">{{number}}. {{title}}</a>
                             {{/url}}
                             {{^url}}
-                                <span{{#iscurrent}} aria-current="page"{{/iscurrent}}{{#islocked}} class="text-muted"{{/islocked}}>{{number}}. {{title}}</span>
+                                <span{{#iscurrent}} aria-current="page"{{/iscurrent}}{{#islocked}} class="text-muted"{{/islocked}}{{#isskipped}} class="text-muted text-decoration-line-through"{{/isskipped}}>{{number}}. {{title}}</span>
                             {{/url}}
                         </li>
                     {{/toc}}
@@ -109,7 +111,7 @@
     <div class="mb-3">
         <div class="d-flex justify-content-between small text-muted mb-1">
             <span>{{#str}}pageof, mod_learningunit, {"number": {{pagenumber}}, "count": {{pagecount}} }{{/str}}</span>
-            <span>{{#str}}progressviewed, mod_learningunit, {"viewed": {{viewedcount}}, "count": {{pagecount}} }{{/str}}</span>
+            <span>{{#str}}progressviewed, mod_learningunit, {"viewed": {{viewedcount}}, "count": {{relevantcount}} }{{/str}}</span>
         </div>
         <div class="progress" role="progressbar" aria-label="{{#str}}progress, mod_learningunit{{/str}}" aria-valuenow="{{progress}}" aria-valuemin="0" aria-valuemax="100">
             <div class="progress-bar" style="width: {{progress}}%"></div>
@@ -168,9 +170,9 @@
                 <a class="btn btn-primary" href="{{nexturl}}">{{#str}}nextpage, mod_learningunit{{/str}}</a>
             {{/hasnext}}
             {{#islast}}
-                {{#allviewed}}
-                    <span class="badge bg-success p-2">{{#str}}allpagesviewed, mod_learningunit{{/str}}</span>
-                {{/allviewed}}
+                {{#endreached}}
+                    <span class="badge bg-success p-2">{{#str}}endreached, mod_learningunit{{/str}}</span>
+                {{/endreached}}
             {{/islast}}
         </div>
     </nav>

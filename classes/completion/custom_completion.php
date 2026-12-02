@@ -19,10 +19,11 @@ declare(strict_types=1);
 namespace mod_learningunit\completion;
 
 use core_completion\activity_custom_completion;
+use mod_learningunit\local\navigation;
 use mod_learningunit\local\progress;
 
 /**
- * Custom completion rule of the learning unit: all pages viewed.
+ * Custom completion rules of the learning unit: all pages viewed, end of the unit reached.
  *
  * @package    mod_learningunit
  * @copyright  2026 Moodle in Niedersachsen e. V.
@@ -39,6 +40,12 @@ class custom_completion extends activity_custom_completion {
         global $DB;
         $this->validate_rule($rule);
         $unit = $DB->get_record('learningunit', ['id' => $this->cm->instance], '*', MUST_EXIST);
+        if ($rule === 'completionend') {
+            $context = \context_module::instance($this->cm->id);
+            $canattempt = has_capability('mod/learningunit:attempt', $context, $this->userid);
+            $reached = navigation::for_user($unit, $context, $this->userid, false, $canattempt)->has_reached_end();
+            return $reached ? COMPLETION_COMPLETE : COMPLETION_INCOMPLETE;
+        }
         return (new progress($unit))->has_viewed_all($this->userid) ? COMPLETION_COMPLETE : COMPLETION_INCOMPLETE;
     }
 
@@ -48,7 +55,7 @@ class custom_completion extends activity_custom_completion {
      * @return string[]
      */
     public static function get_defined_custom_rules(): array {
-        return ['completionallpages'];
+        return ['completionallpages', 'completionend'];
     }
 
     /**
@@ -57,7 +64,10 @@ class custom_completion extends activity_custom_completion {
      * @return array
      */
     public function get_custom_rule_descriptions(): array {
-        return ['completionallpages' => get_string('completiondetail:allpages', 'mod_learningunit')];
+        return [
+            'completionallpages' => get_string('completiondetail:allpages', 'mod_learningunit'),
+            'completionend' => get_string('completiondetail:end', 'mod_learningunit'),
+        ];
     }
 
     /**
@@ -66,6 +76,6 @@ class custom_completion extends activity_custom_completion {
      * @return string[]
      */
     public function get_sort_order(): array {
-        return ['completionview', 'completionallpages'];
+        return ['completionview', 'completionallpages', 'completionend'];
     }
 }

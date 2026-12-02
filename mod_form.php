@@ -91,7 +91,7 @@ class mod_learningunit_mod_form extends moodleform_mod {
     }
 
     /**
-     * Custom completion rule: all pages viewed.
+     * Custom completion rules: all pages viewed, end of the unit reached.
      *
      * @return string[] Names of the added elements.
      */
@@ -101,29 +101,37 @@ class mod_learningunit_mod_form extends moodleform_mod {
         $element = 'completionallpages' . $suffix;
         $mform->addElement('checkbox', $element, '', get_string('completionallpages', 'mod_learningunit'));
         $mform->addHelpButton($element, 'completionallpages', 'mod_learningunit');
-        return [$element];
+        $endelement = 'completionend' . $suffix;
+        $mform->addElement('checkbox', $endelement, '', get_string('completionend', 'mod_learningunit'));
+        $mform->addHelpButton($endelement, 'completionend', 'mod_learningunit');
+        return [$element, $endelement];
     }
 
     /**
-     * Whether the custom completion rule is enabled.
+     * Whether a custom completion rule is enabled.
      *
      * @param array $data Form data.
      * @return bool
      */
     public function completion_rule_enabled($data) {
-        return !empty($data['completionallpages' . $this->get_suffix()]);
+        $suffix = $this->get_suffix();
+        return !empty($data['completionallpages' . $suffix]) || !empty($data['completionend' . $suffix]);
     }
 
     /**
-     * Keep the rule switched off when the checkbox is not ticked.
+     * Keep the rules switched off when their checkbox is not ticked.
      *
      * @param stdClass $data Form data.
      */
     public function data_postprocessing($data) {
         parent::data_postprocessing($data);
         $suffix = $this->get_suffix();
-        if (!empty($data->completionunlocked) && empty($data->{'completionallpages' . $suffix})) {
-            $data->{'completionallpages' . $suffix} = 0;
+        if (!empty($data->completionunlocked)) {
+            foreach (['completionallpages', 'completionend'] as $rule) {
+                if (empty($data->{$rule . $suffix})) {
+                    $data->{$rule . $suffix} = 0;
+                }
+            }
         }
     }
 }
