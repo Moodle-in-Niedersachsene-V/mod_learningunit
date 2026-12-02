@@ -44,9 +44,18 @@ class mod_learningunit_mod_form extends moodleform_mod {
 
         $this->standard_intro_elements();
 
+        $mform->addElement('header', 'navigationheader', get_string('navigationsettings', 'mod_learningunit'));
+        $mform->addElement('select', 'navigation', get_string('navigationmode', 'mod_learningunit'), [
+            \mod_learningunit\local\navigation::GUIDED => get_string('navigationguided', 'mod_learningunit'),
+            \mod_learningunit\local\navigation::FREE => get_string('navigationfree', 'mod_learningunit'),
+        ]);
+        $mform->setDefault('navigation', \mod_learningunit\local\navigation::GUIDED);
+        $mform->addHelpButton('navigation', 'navigationmode', 'mod_learningunit');
+
         $mform->addElement('header', 'questionsheader', get_string('questionsettings', 'mod_learningunit'));
         $mform->addElement('advcheckbox', 'requireanswered', get_string('requireanswered', 'mod_learningunit'));
         $mform->addHelpButton('requireanswered', 'requireanswered', 'mod_learningunit');
+        $mform->hideIf('requireanswered', 'navigation', 'eq', \mod_learningunit\local\navigation::FREE);
 
         // Grade settings: a plain maximum grade replaces the core grade/scale element,
         // because the grade is calculated from the marks of the questions.

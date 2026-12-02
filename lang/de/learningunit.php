@@ -83,6 +83,15 @@ $string['modulename_help'] = 'Eine Lerneinheit ist eine abgeschlossene Folge von
 $string['modulenameplural'] = 'Lerneinheiten';
 $string['movedown'] = 'Nach unten';
 $string['moveup'] = 'Nach oben';
+$string['navigationfree'] = 'Frei: Lernende wählen jede Seite';
+$string['navigationguided'] = 'Geführt: Seite für Seite';
+$string['navigationmode'] = 'Navigation';
+$string['navigationmode_help'] = 'Geführt: Lernende bearbeiten die Lerneinheit Seite für Seite. Das Inhaltsverzeichnis zeigt alle Seiten; bereits angesehene Seiten lassen sich wieder öffnen, weiter vorne liegende Seiten bleiben gesperrt.
+
+Frei: Jede Seite lässt sich über das Inhaltsverzeichnis öffnen. Lernende wählen selbst, wo sie beginnen und in welcher Reihenfolge sie arbeiten.
+
+Lehrkräfte und Gäste können immer alle Seiten öffnen.';
+$string['navigationsettings'] = 'Navigation';
 $string['nextlocked'] = 'Beantworten Sie zuerst die Fragen dieser Seite.';
 $string['nextpage'] = 'Nächste Seite';
 $string['nopagesyet'] = 'Diese Lerneinheit hat noch keine Seiten.';
@@ -91,11 +100,14 @@ $string['noquestionsinbank'] = 'Die Fragensammlung dieser Lerneinheit enthält n
 $string['notelabel'] = 'Merke:';
 $string['openquestionbank'] = 'Fragensammlung öffnen';
 $string['pageempty'] = 'Diese Seite hat noch keinen Inhalt.';
+$string['pagelocked'] = 'Gesperrt';
 $string['pagenavigation'] = 'Seitennavigation';
+$string['pagenotreachable'] = 'Diese Seite ist noch nicht freigegeben. Bitte bearbeiten Sie zuerst die vorherigen Seiten.';
 $string['pagenumber'] = 'Seite {$a}';
 $string['pageof'] = 'Seite {$a->number} von {$a->count}';
 $string['pagetitle'] = 'Seitentitel';
 $string['pagetitle_help'] = 'Der Titel steht über der Seite und in der Übersicht des Editors.';
+$string['pageviewed'] = 'Angesehen';
 $string['pluginadministration'] = 'Lerneinheit-Administration';
 $string['pluginname'] = 'Lerneinheit';
 $string['preview'] = 'Vorschau';
@@ -120,10 +132,11 @@ $string['questionbank'] = 'Fragensammlung';
 $string['questionsettings'] = 'Fragen';
 $string['renamepage'] = 'Seite umbenennen';
 $string['requireanswered'] = 'Nächste Seite erst nach Beantwortung der Fragen';
-$string['requireanswered_help'] = 'Wenn aktiviert, können Lernende erst zur nächsten Seite wechseln, wenn jede Frage der aktuellen Seite erledigt ist, also richtig beantwortet oder ohne verbleibende Versuche.';
+$string['requireanswered_help'] = 'Wenn aktiviert, können Lernende erst zur nächsten Seite wechseln, wenn jede Frage der aktuellen Seite erledigt ist, also richtig beantwortet oder ohne verbleibende Versuche. Gilt nur für die geführte Navigation.';
 $string['resetprogress'] = 'Fortschritt und Antworten aller Lernenden löschen';
 $string['resetprogress_help'] = 'Löscht, welche Seiten Lernende angesehen haben, ihre Antworten auf die Fragen und ihre Bewertungen.';
 $string['sourcelink'] = 'Quelle';
+$string['tableofcontents'] = 'Inhalt';
 $string['videotitle'] = 'Titel';
 $string['videotitle_help'] = 'Ein kurzer Titel des Videos. Er dient als Linktext und hilft Lernenden, die einen Screenreader nutzen.';
 $string['videourl'] = 'Video-Link';

@@ -66,5 +66,15 @@ function xmldb_learningunit_upgrade(int $oldversion): bool {
         upgrade_mod_savepoint(true, 2026112203, 'learningunit');
     }
 
+    if ($oldversion < 2026112208) {
+        // Navigation mode: guided (0) or free (1).
+        $table = new xmldb_table('learningunit');
+        $field = new xmldb_field('navigation', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'requireanswered');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_mod_savepoint(true, 2026112208, 'learningunit');
+    }
+
     return true;
 }

@@ -4,7 +4,7 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance through the Moodle AI subsystem follows in a later
 version (companion plugin `aiplacement_aiauthoring`).
 
-## Status: build 2026112207 (release 0.3.2, alpha) – stage 1c
+## Status: build 2026112208 (release 0.4.0, alpha) – stage 1d
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)
@@ -25,9 +25,14 @@ version (companion plugin `aiplacement_aiauthoring`).
     Without a matching player learners see a link.
   - **Question**: a question from the **question bank of the learning unit** (module context, link
     *Question bank* in the activity navigation); all Moodle question types that work in a quiz
-- Learner view: one page at a time, progress bar, previous/next navigation; questions use the behaviour
+- Learner view: one page at a time, table of contents, progress bar, previous/next navigation; questions use the behaviour
   *Interactive with multiple tries* (check, feedback, try again)
-- Optional rule: next page only after the questions of the current page are finished
+- Navigation mode (setting *Navigation*):
+  - **Guided** (default): page by page; the table of contents shows all pages, viewed pages can be opened
+    again, pages further ahead are locked (also when called directly by URL)
+  - **Free**: every page can be opened from the table of contents; learners choose where to start
+  - Teachers and guests can always open every page
+- Optional rule (guided navigation): next page only after the questions of the current page are finished
 - One attempt per learner; marks of all question blocks are scaled to the maximum grade and written to the gradebook
 - Backup and restore (pages, blocks, files, question bank and question references; progress and attempts with
   user data), course reset, privacy API (progress, attempts, answers via the question engine)
@@ -35,7 +40,8 @@ version (companion plugin `aiplacement_aiauthoring`).
   loaded from other servers (for example after copying text from a website)
 - Events for every change of the content
 
-Planned next builds: copying questions to the course question bank, AI assistance (texts, questions,
+Planned next builds: columns on a page (width per block), branching rules (e.g. an entry test on page 1
+decides the way; questions on skipped pages do not count) with the completion rule "last page reached", copying questions to the course question bank, AI assistance (texts, questions,
 AI images with CC0 licence and the label "AI generated"), export (`.lu.zip`, SCORM 1.2).
 
 ## Requirements

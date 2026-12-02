@@ -44,6 +44,7 @@ final class view_page implements \renderable, \templatable {
      * @param int[] $slots Slots of the questions on this page.
      * @param bool $canattempt Whether the user may answer questions.
      * @param bool $nextlocked Whether the next page waits for the questions of this page.
+     * @param int[]|null $reachablepageids Pages the user may open; null for all pages.
      */
     public function __construct(
         /** @var \cm_info The course module. */
@@ -66,6 +67,8 @@ final class view_page implements \renderable, \templatable {
         private readonly bool $canattempt = true,
         /** @var bool Whether the next page waits for the questions of this page. */
         private readonly bool $nextlocked = false,
+        /** @var int[]|null Pages the user may open; null for all pages. */
+        private readonly ?array $reachablepageids = null,
     ) {
     }
 
@@ -119,8 +122,26 @@ final class view_page implements \renderable, \templatable {
             ];
         }
 
+        $reachable = $this->reachablepageids === null ? $pageids : array_map('intval', $this->reachablepageids);
+        $toc = [];
+        foreach ($this->pages as $tocpage) {
+            $tocpageid = (int) $tocpage->id;
+            $iscurrent = $tocpageid === (int) $this->page->id;
+            $isreachable = in_array($tocpageid, $reachable, true);
+            $toc[] = [
+                'number' => count($toc) + 1,
+                'title' => format_string($tocpage->title, true, ['context' => $context]),
+                'url' => $isreachable && !$iscurrent ? $this->page_url($tocpageid) : '',
+                'iscurrent' => $iscurrent,
+                'isviewed' => in_array($tocpageid, $this->viewedpageids, true),
+                'islocked' => !$isreachable,
+            ];
+        }
+
         $hasnext = $position < $count - 1;
         return [
+            'toc' => $toc,
+            'hastoc' => $count > 1,
             'pagetitle' => format_string($this->page->title, true, ['context' => $context]),
             'pagenumber' => $position + 1,
             'pagecount' => $count,

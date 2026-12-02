@@ -12,3 +12,11 @@
     flex: 1 1 320px;
     min-width: 0;
 }
+
+.mod-learningunit-view .mod-learningunit-toc summary {
+    cursor: pointer;
+}
+
+.mod-learningunit-view .mod-learningunit-tocicon {
+    flex: 0 0 1.25rem;
+}

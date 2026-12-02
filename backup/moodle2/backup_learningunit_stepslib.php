@@ -38,7 +38,8 @@ class backup_learningunit_activity_structure_step extends backup_questions_activ
         $userinfo = $this->get_setting_value('userinfo');
 
         $unit = new backup_nested_element('learningunit', ['id'], [
-            'name', 'intro', 'introformat', 'completionallpages', 'grade', 'requireanswered', 'timecreated', 'timemodified',
+            'name', 'intro', 'introformat', 'completionallpages', 'grade', 'requireanswered', 'navigation',
+            'timecreated', 'timemodified',
         ]);
         $pages = new backup_nested_element('pages');
         $page = new backup_nested_element('page', ['id'], ['title', 'sortorder', 'timecreated', 'timemodified']);

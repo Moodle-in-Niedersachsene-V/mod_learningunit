@@ -63,6 +63,7 @@ function learningunit_add_instance($data, $mform = null) {
     $data->timemodified = $data->timecreated;
     $data->completionallpages = empty($data->completionallpages) ? 0 : 1;
     $data->requireanswered = empty($data->requireanswered) ? 0 : 1;
+    $data->navigation = (int) ($data->navigation ?? 0) === \mod_learningunit\local\navigation::FREE ? 1 : 0;
     $data->grade = isset($data->grade) ? max(0, (int) $data->grade) : 100;
     $data->id = $DB->insert_record('learningunit', $data);
     learningunit_grade_item_update($data);
@@ -82,6 +83,7 @@ function learningunit_update_instance($data, $mform = null) {
     $data->timemodified = time();
     $data->completionallpages = empty($data->completionallpages) ? 0 : 1;
     $data->requireanswered = empty($data->requireanswered) ? 0 : 1;
+    $data->navigation = (int) ($data->navigation ?? 0) === \mod_learningunit\local\navigation::FREE ? 1 : 0;
     $data->grade = isset($data->grade) ? max(0, (int) $data->grade) : 100;
     $DB->update_record('learningunit', $data);
     $unit = $DB->get_record('learningunit', ['id' => $data->id], '*', MUST_EXIST);

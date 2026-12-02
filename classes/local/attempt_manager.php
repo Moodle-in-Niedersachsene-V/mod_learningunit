@@ -183,6 +183,34 @@ final class attempt_manager {
     }
 
     /**
+     * Pages with questions that are not finished yet.
+     *
+     * A question that has not been added to the attempt yet counts as unfinished;
+     * a block without a usable question is ignored.
+     *
+     * @param \stdClass|null $attempt The attempt, null if the user has none.
+     * @param \question_usage_by_activity|null $quba The usage of the attempt.
+     * @param \stdClass[] $questionblocks All question blocks of the unit (with pageid).
+     * @return int[] Page ids.
+     */
+    public function get_unfinished_pageids(?\stdClass $attempt, ?\question_usage_by_activity $quba, array $questionblocks): array {
+        $layout = $attempt ? self::decode_layout($attempt->layout) : [];
+        $references = new question_blocks($this->context);
+        $pageids = [];
+        foreach ($questionblocks as $block) {
+            $slot = $layout[(int) $block->id] ?? null;
+            if (!$slot && !$references->get_questionid((int) $block->id)) {
+                // A block without a usable question never blocks the way.
+                continue;
+            }
+            if (!$slot || !$quba || !$quba->get_question_state($slot)->is_finished()) {
+                $pageids[(int) $block->pageid] = (int) $block->pageid;
+            }
+        }
+        return array_values($pageids);
+    }
+
+    /**
      * Display options for questions in a learning unit.
      *
      * @return \question_display_options

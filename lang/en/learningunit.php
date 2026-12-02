@@ -83,6 +83,15 @@ $string['modulename_help'] = 'A learning unit is a self-contained sequence of pa
 $string['modulenameplural'] = 'Learning units';
 $string['movedown'] = 'Move down';
 $string['moveup'] = 'Move up';
+$string['navigationfree'] = 'Free: learners choose any page';
+$string['navigationguided'] = 'Guided: page by page';
+$string['navigationmode'] = 'Navigation';
+$string['navigationmode_help'] = 'Guided: learners work through the unit page by page. The table of contents shows all pages; pages already viewed can be opened again, pages further ahead stay locked.
+
+Free: every page can be opened from the table of contents, so learners choose where to start and in which order to work.
+
+Teachers and guests can always open every page.';
+$string['navigationsettings'] = 'Navigation';
 $string['nextlocked'] = 'Answer the questions of this page first.';
 $string['nextpage'] = 'Next page';
 $string['nopagesyet'] = 'This learning unit has no pages yet.';
@@ -91,11 +100,14 @@ $string['noquestionsinbank'] = 'The question bank of this learning unit has no q
 $string['notelabel'] = 'Remember:';
 $string['openquestionbank'] = 'Open question bank';
 $string['pageempty'] = 'This page has no content yet.';
+$string['pagelocked'] = 'Locked';
 $string['pagenavigation'] = 'Page navigation';
+$string['pagenotreachable'] = 'This page is not open yet. Please work through the previous pages first.';
 $string['pagenumber'] = 'Page {$a}';
 $string['pageof'] = 'Page {$a->number} of {$a->count}';
 $string['pagetitle'] = 'Page title';
 $string['pagetitle_help'] = 'The title is shown above the page and in the editor overview.';
+$string['pageviewed'] = 'Viewed';
 $string['pluginadministration'] = 'Learning unit administration';
 $string['pluginname'] = 'Learning unit';
 $string['preview'] = 'Preview';
@@ -120,10 +132,11 @@ $string['questionbank'] = 'Question bank';
 $string['questionsettings'] = 'Questions';
 $string['renamepage'] = 'Rename page';
 $string['requireanswered'] = 'Next page only after answering the questions';
-$string['requireanswered_help'] = 'If enabled, learners can only go to the next page when every question on the current page is finished, that is answered correctly or with no tries left.';
+$string['requireanswered_help'] = 'If enabled, learners can only go to the next page when every question on the current page is finished, that is answered correctly or with no tries left. Applies to guided navigation only.';
 $string['resetprogress'] = 'Delete the progress and answers of all learners';
 $string['resetprogress_help'] = 'Deletes which pages learners have viewed, their answers to the questions and their grades.';
 $string['sourcelink'] = 'source';
+$string['tableofcontents'] = 'Contents';
 $string['videotitle'] = 'Title';
 $string['videotitle_help'] = 'A short title of the video. It is used as link text and helps learners who use a screen reader.';
 $string['videourl'] = 'Video link';

@@ -26,6 +26,7 @@ require(__DIR__ . '/../../config.php');
 
 use mod_learningunit\local\attempt_manager;
 use mod_learningunit\local\content_manager;
+use mod_learningunit\local\navigation;
 use mod_learningunit\local\progress;
 use mod_learningunit\output\view_page;
 
@@ -75,9 +76,21 @@ if (!$pages) {
 $page = $pageid ? $manager->get_page($pageid) : reset($pages);
 $PAGE->set_url('/mod/learningunit/view.php', ['id' => $cm->id, 'pageid' => $page->id]);
 
+$canattempt = !isguestuser() && has_capability('mod/learningunit:attempt', $context);
+$progress = new progress($unit);
+// Guided navigation: pages ahead of the learner stay closed.
+$navigation = navigation::for_user($unit, $context, $USER->id, $canmanage, $canattempt);
+if (!$navigation->is_reachable((int) $page->id)) {
+    redirect(
+        new moodle_url('/mod/learningunit/view.php', ['id' => $cm->id, 'pageid' => $navigation->get_fallback_pageid()]),
+        get_string('pagenotreachable', 'mod_learningunit'),
+        null,
+        \core\output\notification::NOTIFY_INFO
+    );
+}
+
 // Questions of this page: one attempt per user, answers are checked right away.
 $questionblocks = $manager->get_question_blocks($page->id);
-$canattempt = !isguestuser() && has_capability('mod/learningunit:attempt', $context);
 $questionhtml = [];
 $slots = [];
 $nextlocked = false;
@@ -100,16 +113,19 @@ if ($questionblocks && $canattempt) {
         $questionhtml[$blockid] = $quba->render_question($slot, $options, ($numbers[$blockid] ?? 0) + 1);
     }
     question_engine::initialise_js();
-    $nextlocked = !empty($unit->requireanswered) && !$attemptmanager->are_finished($quba, array_values($slots));
+    $nextlocked = !$navigation->is_free() && !empty($unit->requireanswered)
+        && !$attemptmanager->are_finished($quba, array_values($slots));
 }
 
-$progress = new progress($unit);
 if (!isguestuser() && $progress->record_view($USER->id, $page->id)) {
     $completion = new completion_info($course);
     if ($completion->is_enabled($cm) && $unit->completionallpages) {
         $completion->update_state($cm, COMPLETION_UNKNOWN, $USER->id);
     }
 }
+
+// Table of contents after this view and the answers have been saved.
+$navigation = navigation::for_user($unit, $context, $USER->id, $canmanage, $canattempt);
 
 $renderable = new view_page(
     $cm,
@@ -121,7 +137,8 @@ $renderable = new view_page(
     $questionhtml,
     array_values($slots),
     $canattempt,
-    $nextlocked
+    $nextlocked,
+    $navigation->get_reachable_pageids()
 );
 
 echo $OUTPUT->header();
