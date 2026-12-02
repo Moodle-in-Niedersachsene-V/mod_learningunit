@@ -51,8 +51,21 @@ final class question_blocks {
      * @return array Question bank entry id => "category: question name".
      */
     public function get_available_questions(): array {
+        $options = [];
+        foreach ($this->get_latest_questions() as $record) {
+            $options[$record->id] = format_string($record->categoryname) . ': ' . format_string($record->name);
+        }
+        return $options;
+    }
+
+    /**
+     * Latest ready versions of the questions in the unit's question bank.
+     *
+     * @return \stdClass[] Records with id (bank entry), questionid, name, categoryname, ordered by category and name.
+     */
+    public function get_latest_questions(): array {
         global $DB;
-        $sql = "SELECT qbe.id, q.name, qc.name AS categoryname
+        $sql = "SELECT qbe.id, q.id AS questionid, q.name, qc.name AS categoryname
                   FROM {question_bank_entries} qbe
                   JOIN {question_categories} qc ON qc.id = qbe.questioncategoryid
                   JOIN {question_versions} qv ON qv.questionbankentryid = qbe.id
@@ -66,17 +79,12 @@ final class question_blocks {
                                       WHERE v.questionbankentryid = qbe.id
                                         AND v.status = :ready2)
               ORDER BY qc.name, q.name";
-        $records = $DB->get_records_sql($sql, [
+        return $DB->get_records_sql($sql, [
             'contextid' => $this->context->id,
             'random' => 'random',
             'ready' => \core_question\local\bank\question_version_status::QUESTION_STATUS_READY,
             'ready2' => \core_question\local\bank\question_version_status::QUESTION_STATUS_READY,
         ]);
-        $options = [];
-        foreach ($records as $record) {
-            $options[$record->id] = format_string($record->categoryname) . ': ' . format_string($record->name);
-        }
-        return $options;
     }
 
     /**

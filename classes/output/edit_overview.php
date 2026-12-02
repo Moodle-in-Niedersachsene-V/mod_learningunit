@@ -131,6 +131,9 @@ final class edit_overview implements \renderable, \templatable {
             'haspages' => !empty($pagedata),
             'addpageurl' => $this->url('/mod/learningunit/editpage.php', []),
             'questionbankurl' => (new \moodle_url('/question/edit.php', ['cmid' => $this->cm->id]))->out(false),
+            'copyquestionsurl' => $this->url('/mod/learningunit/copyquestions.php', []),
+            'exporturl' => $this->url('/mod/learningunit/export.php', ['sesskey' => sesskey()]),
+            'importurl' => $this->url('/mod/learningunit/import.php', []),
             'viewurl' => $this->url('/mod/learningunit/view.php', []),
         ];
     }

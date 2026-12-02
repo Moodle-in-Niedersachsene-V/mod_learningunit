@@ -4,7 +4,7 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance through the Moodle AI subsystem follows in a later
 version (companion plugin `aiplacement_aiauthoring`).
 
-## Status: build 2026112213 (release 0.7.1, alpha) – stage 1f
+## Status: build 2026112214 (release 0.8.0, alpha) – stage 1f
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)
@@ -53,8 +53,15 @@ version (companion plugin `aiplacement_aiauthoring`).
 - Editor hints: missing picture, missing licence, missing video link, and pictures in text blocks that are
   loaded from other servers (for example after copying text from a website)
 - Events for every change of the content
+- **Copy questions to the course question bank** (editor button): all questions of the unit's question bank
+  are copied with Moodle XML into a new category named after the unit in the default question bank of the
+  course (`mod_qbank`). Needs `moodle/question:add` there. Repeated copies create new copies.
+- **Export / import as `.lu.zip`** (editor buttons): the package contains `manifest.json` (pages, blocks,
+  widths, rules, settings), `files/` (pictures of the blocks) and `questions.xml` (questions of the question
+  blocks as Moodle XML). The import appends the pages to the current unit and puts the questions into a new
+  category of its question bank; optionally the navigation settings are taken over.
 
-Planned next builds: copying questions to the course question bank, AI assistance (texts, questions,
+Planned next builds: SCORM 1.2 export, AI assistance (texts, questions,
 AI images with CC0 licence and the label "AI generated"), export (`.lu.zip`, SCORM 1.2).
 
 ## Requirements
