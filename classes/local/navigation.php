@@ -60,7 +60,7 @@ final class navigation {
      * @param int[] $pageids Page ids in order.
      * @param int[] $viewedpageids Pages the learner has viewed.
      * @param int[] $blockingpageids Pages with unfinished questions whose next page waits for them.
-     * @param array<int, int|null> $decisions Rule decisions: page id => target page id or END, null if not decided.
+     * @param array $decisions Rule decisions: page id => target page id or END, null if not decided.
      */
     public function __construct(
         /** @var int GUIDED or FREE. */

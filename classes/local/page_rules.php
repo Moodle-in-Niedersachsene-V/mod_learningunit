@@ -149,7 +149,7 @@ final class page_rules {
      * @param \stdClass[] $pages All pages in order, indexed by id.
      * @param int $pageid The page the rule belongs to (not offered as target).
      * @param \context $context The context for the titles.
-     * @return array<int, string>
+     * @return array Target => name.
      */
     public static function target_options(array $pages, int $pageid, \context $context): array {
         $options = [
