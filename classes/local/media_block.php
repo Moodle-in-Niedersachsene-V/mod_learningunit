@@ -481,7 +481,8 @@ final class media_block {
             'licenseurl' => self::is_allowed_url($licenseurl) ? $licenseurl : '',
             'sourceurl' => self::is_allowed_url($sourceurl) ? $sourceurl : '',
             'author' => $author,
-            'moodlelicense' => clean_param((string) ($response['moodle_lizenz'] ?? ''), PARAM_ALPHANUMEXT),
+            // Moodle short names contain dots (cc-4.0), so PARAM_ALPHANUMEXT would break them.
+            'moodlelicense' => (string) preg_replace('/[^a-z0-9._-]/i', '', (string) ($response['moodle_lizenz'] ?? '')),
         ];
     }
 
