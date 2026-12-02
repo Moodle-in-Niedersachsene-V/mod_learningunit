@@ -16,6 +16,7 @@
 
 namespace mod_learningunit\output;
 
+use mod_learningunit\local\block_layout;
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
 use mod_learningunit\local\media_block;
@@ -84,6 +85,7 @@ final class edit_overview implements \renderable, \templatable {
                 }
                 $blockdata[] = [
                     'typename' => block_types::get_name($block->type),
+                    'widthname' => (int) $block->width === block_layout::FULL ? '' : block_layout::get_name((int) $block->width),
                     'preview' => $preview,
                     'warnings' => $warnings,
                     'haswarnings' => !empty($warnings),

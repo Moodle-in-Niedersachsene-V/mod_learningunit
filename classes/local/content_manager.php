@@ -259,6 +259,26 @@ final class content_manager {
     }
 
     /**
+     * Set the width of a block on the page.
+     *
+     * @param int $blockid The block id.
+     * @param int $width One of the widths of block_layout; anything else becomes the full width.
+     */
+    public function set_block_width(int $blockid, int $width): void {
+        global $DB;
+        $block = $this->get_block($blockid);
+        $width = block_layout::clean($width);
+        if ((int) ($block->width ?? block_layout::FULL) === $width) {
+            return;
+        }
+        $DB->update_record('learningunit_block', (object) [
+            'id' => $block->id,
+            'width' => $width,
+            'timemodified' => time(),
+        ]);
+    }
+
+    /**
      * Save the content of a block.
      *
      * @param int $blockid The block id.

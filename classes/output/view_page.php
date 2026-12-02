@@ -16,6 +16,7 @@
 
 namespace mod_learningunit\output;
 
+use mod_learningunit\local\block_layout;
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
 use mod_learningunit\local\media_block;
@@ -95,7 +96,7 @@ final class view_page implements \renderable, \templatable {
                 if ($html === '') {
                     continue;
                 }
-                $blocks[] = ['isquestion' => true, 'html' => $html];
+                $blocks[] = ['isquestion' => true, 'html' => $html, 'width' => block_layout::clean($block->width)];
                 continue;
             }
             if (block_types::is_media($block->type)) {
@@ -103,7 +104,7 @@ final class view_page implements \renderable, \templatable {
                     ? media_block::render_image($context, $block)
                     : media_block::render_video($context, $block);
                 if ($html !== '') {
-                    $blocks[] = ['ismedia' => true, 'html' => $html];
+                    $blocks[] = ['ismedia' => true, 'html' => $html, 'width' => block_layout::clean($block->width)];
                 }
                 continue;
             }
@@ -119,6 +120,7 @@ final class view_page implements \renderable, \templatable {
                 'istext' => $block->type === block_types::TEXT,
                 'isnote' => $block->type === block_types::NOTE,
                 'html' => format_text($content, $block->contentformat, ['context' => $context]),
+                'width' => block_layout::clean($block->width),
             ];
         }
 

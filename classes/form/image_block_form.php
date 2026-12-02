@@ -80,6 +80,8 @@ class image_block_form extends \moodleform {
         $mform->setType('attribution', PARAM_TEXT);
         $mform->addHelpButton('attribution', 'attribution', 'mod_learningunit');
 
+        \mod_learningunit\local\block_layout::add_form_element($mform);
+
         $this->add_action_buttons();
     }
 

@@ -60,6 +60,8 @@ class block_form extends \moodleform {
         $mform->addRule('content_editor', get_string('required'), 'required', null, 'client');
         $mform->addHelpButton('content_editor', 'blocktype_' . $type, 'mod_learningunit');
 
+        \mod_learningunit\local\block_layout::add_form_element($mform);
+
         $this->add_action_buttons();
     }
 }

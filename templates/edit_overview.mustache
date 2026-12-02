@@ -45,7 +45,7 @@
                 "candown": true,
                 "hasblocks": true,
                 "blocks": [
-                    {"typename": "Text", "preview": "Plants need light ...", "editurl": "#", "deleteurl": "#",
+                    {"typename": "Text", "widthname": "Half width", "preview": "Plants need light ...", "editurl": "#", "deleteurl": "#",
                      "upurl": "#", "downurl": "#", "canup": false, "candown": false,
                      "haswarnings": true, "warnings": [{"text": "1 picture from another server", "help": ""}]}
                 ],
@@ -80,6 +80,7 @@
                     <div class="border rounded p-2 mb-2 d-flex flex-wrap justify-content-between align-items-start gap-2">
                         <div class="mod-learningunit-blockpreview">
                             <span class="badge bg-secondary">{{typename}}</span>
+                            {{#widthname}}<span class="badge bg-light text-dark border">{{widthname}}</span>{{/widthname}}
                             <span class="text-muted small">{{preview}}</span>
                             {{#haswarnings}}
                                 {{#warnings}}

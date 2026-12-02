@@ -76,5 +76,15 @@ function xmldb_learningunit_upgrade(int $oldversion): bool {
         upgrade_mod_savepoint(true, 2026112208, 'learningunit');
     }
 
+    if ($oldversion < 2026112209) {
+        // Width of a block: blocks share rows like columns.
+        $table = new xmldb_table('learningunit_block');
+        $field = new xmldb_field('width', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '12', 'sortorder');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_mod_savepoint(true, 2026112209, 'learningunit');
+    }
+
     return true;
 }

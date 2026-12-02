@@ -62,6 +62,8 @@ class question_block_form extends \moodleform {
         $mform->addRule('questionentry', null, 'required', null, 'client');
         $mform->addHelpButton('questionentry', 'blocktype_question', 'mod_learningunit');
 
+        \mod_learningunit\local\block_layout::add_form_element($mform);
+
         $this->add_action_buttons();
     }
 

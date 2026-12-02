@@ -45,7 +45,7 @@ class backup_learningunit_activity_structure_step extends backup_questions_activ
         $page = new backup_nested_element('page', ['id'], ['title', 'sortorder', 'timecreated', 'timemodified']);
         $blocks = new backup_nested_element('blocks');
         $block = new backup_nested_element('block', ['id'], [
-            'type', 'content', 'contentformat', 'sortorder', 'timecreated', 'timemodified',
+            'type', 'content', 'contentformat', 'sortorder', 'width', 'timecreated', 'timemodified',
         ]);
         $views = new backup_nested_element('views');
         $view = new backup_nested_element('view', ['id'], ['userid', 'timeviewed']);

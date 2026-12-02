@@ -30,7 +30,7 @@
     * pagecount - Number of pages
     * progress - Viewed pages in percent
     * viewedcount - Number of viewed pages
-    * blocks - Blocks with istext, isnote, ismedia, isquestion, html
+    * blocks - Blocks with istext, isnote, ismedia, isquestion, html and width (columns of twelve)
     * hasblocks - Whether the page has blocks
     * hasquestions - Whether the page contains questions the user can answer
     * formaction, sesskey, slots - Response form of the question engine
@@ -53,9 +53,9 @@
         "progress": 40,
         "viewedcount": 2,
         "blocks": [
-            {"istext": true, "html": "<p>Plants need light, water and carbon dioxide.</p>"},
-            {"isnote": true, "html": "<p>Light + water + carbon dioxide = sugar + oxygen</p>"},
-            {"isquestion": true, "html": "<div class=\"que\">Question</div>"}
+            {"istext": true, "width": 6, "html": "<p>Plants need light, water and carbon dioxide.</p>"},
+            {"isnote": true, "width": 6, "html": "<p>Light + water + carbon dioxide = sugar + oxygen</p>"},
+            {"isquestion": true, "width": 12, "html": "<div class=\"que\">Question</div>"}
         ],
         "hasblocks": true,
         "hasquestions": true,
@@ -124,23 +124,27 @@
     <article class="card">
         <div class="card-body">
             <h2 class="h4 card-title">{{pagetitle}}</h2>
+            <div class="row">
             {{#blocks}}
-                {{#istext}}
-                    <div class="mod-learningunit-block mod-learningunit-text mb-3">{{{html}}}</div>
-                {{/istext}}
-                {{#isnote}}
-                    <div class="mod-learningunit-block mod-learningunit-note alert alert-info mb-3">
-                        <strong>{{#str}}notelabel, mod_learningunit{{/str}}</strong>
-                        {{{html}}}
-                    </div>
-                {{/isnote}}
-                {{#ismedia}}
-                    <div class="mod-learningunit-block mod-learningunit-media mb-3">{{{html}}}</div>
-                {{/ismedia}}
-                {{#isquestion}}
-                    <div class="mod-learningunit-block mod-learningunit-question mb-3">{{{html}}}</div>
-                {{/isquestion}}
+                <div class="col-12 col-md-{{width}}">
+                    {{#istext}}
+                        <div class="mod-learningunit-block mod-learningunit-text mb-3">{{{html}}}</div>
+                    {{/istext}}
+                    {{#isnote}}
+                        <div class="mod-learningunit-block mod-learningunit-note alert alert-info mb-3">
+                            <strong>{{#str}}notelabel, mod_learningunit{{/str}}</strong>
+                            {{{html}}}
+                        </div>
+                    {{/isnote}}
+                    {{#ismedia}}
+                        <div class="mod-learningunit-block mod-learningunit-media mb-3">{{{html}}}</div>
+                    {{/ismedia}}
+                    {{#isquestion}}
+                        <div class="mod-learningunit-block mod-learningunit-question mb-3">{{{html}}}</div>
+                    {{/isquestion}}
+                </div>
             {{/blocks}}
+            </div>
             {{^hasblocks}}
                 <p class="text-muted">{{#str}}pageempty, mod_learningunit{{/str}}</p>
             {{/hasblocks}}

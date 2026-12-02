@@ -94,6 +94,7 @@ class restore_learningunit_activity_structure_step extends restore_questions_act
         $data = (object) $data;
         $oldid = $data->id;
         $data->pageid = $this->get_new_parentid('learningunit_page');
+        $data->width = \mod_learningunit\local\block_layout::clean($data->width ?? \mod_learningunit\local\block_layout::FULL);
         // phpcs:ignore moodle.Commenting.InlineComment
         $newid = $DB->insert_record('learningunit_block', $data); // nosemgrep: moodle-fehlender-sesskey
         $this->set_mapping('learningunit_block', $oldid, $newid, true);

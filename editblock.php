@@ -28,6 +28,7 @@ use mod_learningunit\form\block_form;
 use mod_learningunit\form\image_block_form;
 use mod_learningunit\form\question_block_form;
 use mod_learningunit\form\video_block_form;
+use mod_learningunit\local\block_layout;
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
 use mod_learningunit\local\editor_options;
@@ -85,6 +86,7 @@ if ($type === block_types::QUESTION) {
         'id' => $cm->id,
         'pageid' => $pageid,
         'blockid' => $blockid,
+        'width' => $block->width ?? block_layout::FULL,
         'questionentry' => $blockid ? $questionblocks->get_entryid($blockid) : null,
     ]);
     if ($form->is_cancelled()) {
@@ -93,6 +95,7 @@ if ($type === block_types::QUESTION) {
     if ($data = $form->get_data()) {
         $savedid = $blockid ?: $manager->add_block($pageid, block_types::QUESTION);
         $manager->set_block_question($savedid, (int) $data->questionentry);
+        $manager->set_block_width($savedid, (int) $data->width);
         redirect($returnurl);
     }
     echo $OUTPUT->header();
@@ -118,6 +121,7 @@ if ($type === block_types::IMAGE) {
         'id' => $cm->id,
         'pageid' => $pageid,
         'blockid' => $blockid,
+        'width' => $block->width ?? block_layout::FULL,
         'imagefile' => $draftitemid,
         'alt' => $settings['alt'] ?? '',
         'decorative' => $settings['decorative'] ?? 0,
@@ -155,6 +159,7 @@ if ($type === block_types::IMAGE) {
             }
         }
         $manager->update_block($savedid, media_block::encode(block_types::IMAGE, $newsettings), FORMAT_PLAIN);
+        $manager->set_block_width($savedid, (int) $data->width);
         redirect($returnurl);
     }
     echo $OUTPUT->header();
@@ -170,6 +175,7 @@ if ($type === block_types::VIDEO) {
         'id' => $cm->id,
         'pageid' => $pageid,
         'blockid' => $blockid,
+        'width' => $block->width ?? block_layout::FULL,
         'videourl' => $settings['url'] ?? '',
         'videotitle' => $settings['title'] ?? '',
         'caption' => $settings['caption'] ?? '',
@@ -181,6 +187,7 @@ if ($type === block_types::VIDEO) {
         $savedid = $blockid ?: $manager->add_block($pageid, block_types::VIDEO);
         $settings = ['url' => $data->videourl, 'title' => $data->videotitle, 'caption' => $data->caption];
         $manager->update_block($savedid, media_block::encode(block_types::VIDEO, $settings), FORMAT_PLAIN);
+        $manager->set_block_width($savedid, (int) $data->width);
         redirect($returnurl);
     }
     echo $OUTPUT->header();
@@ -195,6 +202,7 @@ $formdata = (object) [
     'pageid' => $pageid,
     'blockid' => $blockid,
     'type' => $type,
+    'width' => $block->width ?? block_layout::FULL,
     'content' => $block->content ?? '',
     'contentformat' => $block->contentformat ?? FORMAT_HTML,
 ];
@@ -226,6 +234,7 @@ if ($data = $form->get_data()) {
         $savedid
     );
     $manager->update_block($savedid, $data->content, (int) $data->contentformat);
+    $manager->set_block_width($savedid, (int) $data->width);
     redirect($returnurl);
 }
 
