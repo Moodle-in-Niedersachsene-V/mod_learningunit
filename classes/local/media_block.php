@@ -213,10 +213,11 @@ final class media_block {
             return $html;
         }
         $license = self::get_license($file);
-        $author = trim((string) $file->get_author());
-        if (!$license && $author === '') {
+        if (!$license) {
+            // Without a licence the author is often just the person who uploaded the file: show nothing.
             return '';
         }
+        $author = trim((string) $file->get_author());
         $licensehtml = '';
         if ($license) {
             $licensehtml = s($license->fullname);
@@ -312,11 +313,7 @@ final class media_block {
      * @return string|null Null if the file does not come from Wikimedia Commons.
      */
     public static function wikimedia_title_from_source(?string $source): ?string {
-        $source = (string) $source;
-        // The repository stores a serialised object; the address is read without unserialize().
-        if (preg_match('/s:6:"source";s:\d+:"([^"]*)";/', $source, $matches)) {
-            $source = $matches[1];
-        }
+        $source = self::source_url($source);
         if (strtolower((string) parse_url($source, PHP_URL_HOST)) !== self::WIKIMEDIA_UPLOAD_HOST) {
             return null;
         }
@@ -407,6 +404,143 @@ final class media_block {
             'licenseurl' => $metadata['licenseurl'],
             'sourceurl' => $metadata['sourceurl'],
         ];
+    }
+
+    /**
+     * Address of the image pool from the plugin settings, without a slash at the end.
+     *
+     * @return string Empty if no image pool is set.
+     */
+    public static function get_imagepool_url(): string {
+        $url = rtrim(trim((string) get_config('mod_learningunit', 'imagepoolurl')), '/');
+        return self::is_allowed_url($url) ? $url : '';
+    }
+
+    /**
+     * Read the address a file was downloaded from (source field of the file).
+     *
+     * @param string|null $source The source field; repositories store a serialised object.
+     * @return string
+     */
+    private static function source_url(?string $source): string {
+        $source = (string) $source;
+        // The repository stores a serialised object; the address is read without unserialize().
+        if (preg_match('/s:6:"source";s:\d+:"([^"]*)";/', $source, $matches)) {
+            return $matches[1];
+        }
+        return $source;
+    }
+
+    /**
+     * Id of an image-pool picture from the source field of a stored file.
+     *
+     * Direct links of the pool look like <pool>/datei/<id>/voll/<name> or <pool>/datei.php?id=<id>.
+     *
+     * @param string|null $source The source field of the file.
+     * @param string $poolurl Address of the image pool.
+     * @return string|null 32 hex characters, null if the file does not come from the pool.
+     */
+    public static function imagepool_id_from_source(?string $source, string $poolurl): ?string {
+        if ($poolurl === '') {
+            return null;
+        }
+        $url = self::source_url($source);
+        if (stripos($url, $poolurl . '/') !== 0) {
+            return null;
+        }
+        $rest = substr($url, strlen($poolurl) + 1);
+        if (preg_match('#^datei/([a-f0-9]{32})/#', $rest, $matches)) {
+            return $matches[1];
+        }
+        if (preg_match('#^datei\.php\?(?:.*&)?id=([a-f0-9]{32})(?:&|$)#', $rest, $matches)) {
+            return $matches[1];
+        }
+        return null;
+    }
+
+    /**
+     * Attribution from an answer of the image pool (metadaten.php).
+     *
+     * @param array $response The decoded JSON answer.
+     * @return array|null Keys attribution, licenseurl, sourceurl, author, moodlelicense; null if incomplete.
+     */
+    public static function parse_imagepool_metadata(array $response): ?array {
+        $text = static fn(string $key): string => trim(clean_param((string) ($response[$key] ?? ''), PARAM_TEXT));
+        $title = $text('titel');
+        $author = $text('urheber');
+        $license = $text('lizenz_name');
+        if ($license === '') {
+            return null;
+        }
+        $a = ['title' => $title, 'author' => $author, 'license' => $license, 'source' => $text('quelle')];
+        $attribution = get_string($author !== '' ? 'attributionimagepool' : 'attributionimagepoolnoauthor', 'mod_learningunit', $a);
+        $licenseurl = (string) ($response['lizenz_url'] ?? '');
+        $sourceurl = (string) ($response['detail_url'] ?? '');
+        return [
+            'attribution' => \core_text::substr(trim($attribution, ' ,'), 0, 255),
+            'licenseurl' => self::is_allowed_url($licenseurl) ? $licenseurl : '',
+            'sourceurl' => self::is_allowed_url($sourceurl) ? $sourceurl : '',
+            'author' => $author,
+            'moodlelicense' => clean_param((string) ($response['moodle_lizenz'] ?? ''), PARAM_ALPHANUMEXT),
+        ];
+    }
+
+    /**
+     * Ask the image pool for title, author and licence of a picture that came from there.
+     *
+     * Author and licence are also stored with the file, so they appear in other places of Moodle too.
+     *
+     * @param \stored_file $file The picture.
+     * @return array|null Keys attribution, licenseurl, sourceurl; null if not from the pool or not available.
+     */
+    public static function fetch_imagepool_attribution(\stored_file $file): ?array {
+        global $CFG;
+        $poolurl = self::get_imagepool_url();
+        $id = self::imagepool_id_from_source($file->get_source(), $poolurl);
+        if ($id === null) {
+            return null;
+        }
+        try {
+            $client = \core\di::get(\core\http_client::class);
+            $response = $client->get($poolurl . '/metadaten.php', [
+                'query' => ['id' => $id],
+                'timeout' => 10,
+                'http_errors' => false,
+            ]);
+        } catch (\Throwable $e) {
+            debugging('Image pool: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            return null;
+        }
+        if ($response->getStatusCode() !== 200) {
+            return null;
+        }
+        $decoded = json_decode((string) $response->getBody(), true);
+        $metadata = is_array($decoded) ? self::parse_imagepool_metadata($decoded) : null;
+        if (!$metadata) {
+            return null;
+        }
+        require_once($CFG->libdir . '/licenselib.php');
+        if ($metadata['moodlelicense'] !== '' && \license_manager::get_license_by_shortname($metadata['moodlelicense'])) {
+            $file->set_license($metadata['moodlelicense']);
+        }
+        if ($metadata['author'] !== '') {
+            $file->set_author(\core_text::substr($metadata['author'], 0, 255));
+        }
+        return [
+            'attribution' => $metadata['attribution'],
+            'licenseurl' => $metadata['licenseurl'],
+            'sourceurl' => $metadata['sourceurl'],
+        ];
+    }
+
+    /**
+     * Attribution of a picture from a known source: the image pool or Wikimedia Commons.
+     *
+     * @param \stored_file $file The picture.
+     * @return array|null Keys attribution, licenseurl, sourceurl; null if the source is unknown.
+     */
+    public static function fetch_external_attribution(\stored_file $file): ?array {
+        return self::fetch_imagepool_attribution($file) ?? self::fetch_wikimedia_attribution($file);
     }
 
     /**

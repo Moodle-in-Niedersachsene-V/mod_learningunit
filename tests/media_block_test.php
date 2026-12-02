@@ -236,4 +236,91 @@ final class media_block_test extends \advanced_testcase {
             ],
         ];
     }
+
+    /**
+     * The id of an image-pool picture is read from the direct link of the pool only.
+     */
+    public function test_imagepool_id_from_source(): void {
+        $pool = 'https://bilddb.example.org';
+        $id = '87607eb8bb56fc95d1ef6f30acde6c75';
+        $link = $pool . '/datei/' . $id . '/voll/eule-mathematik-szenario.png';
+        $this->assertSame($id, media_block::imagepool_id_from_source($link, $pool));
+        $this->assertSame($id, media_block::imagepool_id_from_source(serialize((object) ['source' => $link]), $pool));
+        $this->assertSame($id, media_block::imagepool_id_from_source($pool . '/datei.php?id=' . $id . '&g=voll', $pool));
+        $this->assertNull(media_block::imagepool_id_from_source('https://other.example.org/datei/' . $id . '/voll/a.png', $pool));
+        $this->assertNull(media_block::imagepool_id_from_source($link, ''));
+        $this->assertNull(media_block::imagepool_id_from_source($pool . '/datei/xyz/voll/a.png', $pool));
+    }
+
+    /**
+     * A picture from the image pool gets title, author and licence from the pool; the file is updated too.
+     */
+    public function test_fetch_imagepool_attribution(): void {
+        global $USER;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('imagepoolurl', 'https://bilddb.example.org', 'mod_learningunit');
+        ['mock' => $mock] = $this->get_mocked_http_client();
+        $mock->append(new \GuzzleHttp\Psr7\Response(200, [], json_encode([
+            'id' => '87607eb8bb56fc95d1ef6f30acde6c75',
+            'titel' => 'Eule Mathematik Szenario',
+            'urheber' => 'Moodle in Niedersachsen e. V.',
+            'lizenz_name' => 'CC BY 4.0',
+            'lizenz_url' => 'https://creativecommons.org/licenses/by/4.0/deed.de',
+            'moodle_lizenz' => 'cc-4.0',
+            'detail_url' => 'https://bilddb.example.org/bild.php?id=87607eb8bb56fc95d1ef6f30acde6c75',
+            'quelle' => 'Bildpool',
+        ])));
+
+        $course = $this->getDataGenerator()->create_course();
+        $unit = $this->getDataGenerator()->create_module('learningunit', ['course' => $course->id]);
+        $context = \context_module::instance($unit->cmid);
+        $link = 'https://bilddb.example.org/datei/87607eb8bb56fc95d1ef6f30acde6c75/voll/eule.png';
+        $file = get_file_storage()->create_file_from_string([
+            'contextid' => $context->id,
+            'component' => 'mod_learningunit',
+            'filearea' => content_manager::FILEAREA_BLOCK,
+            'itemid' => 1,
+            'filepath' => '/',
+            'filename' => 'eule.png',
+            'userid' => $USER->id,
+            'author' => 'Admin User',
+            'license' => 'unknown',
+            'source' => serialize((object) ['source' => $link]),
+        ], 'png');
+
+        $result = media_block::fetch_external_attribution($file);
+        $this->assertStringContainsString('Eule Mathematik Szenario', $result['attribution']);
+        $this->assertStringContainsString('Moodle in Niedersachsen e. V.', $result['attribution']);
+        $this->assertStringContainsString('CC BY 4.0', $result['attribution']);
+        $this->assertSame('https://creativecommons.org/licenses/by/4.0/deed.de', $result['licenseurl']);
+        $this->assertStringContainsString('bild.php', $result['sourceurl']);
+
+        $file = get_file_storage()->get_file_by_id($file->get_id());
+        $this->assertSame('cc-4.0', $file->get_license());
+        $this->assertSame('Moodle in Niedersachsen e. V.', $file->get_author());
+    }
+
+    /**
+     * Without a known licence the author of the file is not shown (it is often only the uploader).
+     */
+    public function test_no_attribution_without_licence(): void {
+        global $USER;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $context = \context_system::instance();
+        $file = get_file_storage()->create_file_from_string([
+            'contextid' => $context->id,
+            'component' => 'mod_learningunit',
+            'filearea' => content_manager::FILEAREA_BLOCK,
+            'itemid' => 1,
+            'filepath' => '/',
+            'filename' => 'photo.png',
+            'userid' => $USER->id,
+            'author' => 'Admin User',
+            'license' => 'unknown',
+        ], 'png');
+        $this->assertSame('', media_block::attribution_html($file, ''));
+        $this->assertSame('Photo: Jane Doe', media_block::attribution_html($file, 'Photo: Jane Doe'));
+    }
 }

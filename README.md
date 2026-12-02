@@ -4,7 +4,7 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance through the Moodle AI subsystem follows in a later
 version (companion plugin `aiplacement_aiauthoring`).
 
-## Status: build 2026112211 (release 0.6.1, alpha) – stage 1f
+## Status: build 2026112212 (release 0.7.0, alpha) – stage 1f
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)
@@ -17,6 +17,11 @@ version (companion plugin `aiplacement_aiauthoring`).
     of the file are shown below the picture; a text of the teacher can replace them. For pictures from
     Wikimedia Commons, author, licence and links to the licence and the file page are fetched from the
     Commons API when the block is saved (the core repository only passes a fixed, no longer existing licence).
+    For pictures from the image pool, inserted with its direct link and the URL downloader, title, author
+    and licence are fetched from the public pool address `<pool>/metadaten.php?id=<id>` (image pool 1.4.0 or
+    later; setting *Image pool* under Site administration › Plugins › Activity modules › Learning unit,
+    default `https://bilddb.moo-ni.de`) and also stored with the file. Without a known licence nothing is
+    shown below the picture, because the author of a file is often only the person who uploaded it.
     Direct links (`FILE_EXTERNAL`) are not accepted: the picture is always copied into the unit, so it works
     in backups and exports.
   - **Video**: a link with title and caption, chosen with the file picker (for example

@@ -148,14 +148,14 @@ if ($type === block_types::IMAGE) {
         // Links to licence and source belong to the picture; they are kept as long as the picture stays.
         $newsettings['licenseurl'] = $filechanged ? '' : ($settings['licenseurl'] ?? '');
         $newsettings['sourceurl'] = $filechanged ? '' : ($settings['sourceurl'] ?? '');
-        // Pictures from Wikimedia Commons: author and licence are fetched from Commons,
-        // unless the teacher has entered an own text for this picture.
+        // Pictures from the image pool or Wikimedia Commons: title, author and licence are fetched
+        // from there, unless the teacher has entered an own text for this picture.
         $attribution = trim((string) $data->attribution);
         $ownattribution = $attribution !== '' && !($filechanged && $attribution === ($settings['attribution'] ?? ''));
         if ($newfile && !$ownattribution) {
-            $wikimedia = media_block::fetch_wikimedia_attribution($newfile);
-            if ($wikimedia) {
-                $newsettings = array_merge($newsettings, $wikimedia);
+            $external = media_block::fetch_external_attribution($newfile);
+            if ($external) {
+                $newsettings = array_merge($newsettings, $external);
             }
         }
         $manager->update_block($savedid, media_block::encode(block_types::IMAGE, $newsettings), FORMAT_PLAIN);
