@@ -49,6 +49,7 @@ final class media_block_test extends \advanced_testcase {
                 'attribution' => '',
                 'licenseurl' => '',
                 'sourceurl' => '',
+                'aihash' => '',
             ],
             media_block::decode($json)
         );

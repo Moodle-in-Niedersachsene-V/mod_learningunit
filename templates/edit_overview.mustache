@@ -20,7 +20,8 @@
     Editor overview: pages with their blocks.
 
     Context variables required for this template:
-    * pages - Pages with number, title, blocks (with warnings), addblock, action urls, rulesummary and rulewarning
+    * pages - Pages with number, title, blocks (with warnings), addblock, action urls, rulesummary and rulewarning,
+      aiquestionsurl (empty without AI) and aihelp (help icon HTML)
     * haspages - Whether the unit has pages
     * addpageurl - URL to add a page
     * viewurl - URL of the learner view
@@ -43,6 +44,8 @@
                 "title": "What plants need",
                 "editurl": "#",
                 "ruleurl": "#",
+                "aiquestionsurl": "#",
+                "aihelp": "",
                 "rulesummary": "Page 1 at least 80 %: Page 3, otherwise: next page",
                 "rulewarning": false,
                 "deleteurl": "#",
@@ -123,6 +126,10 @@
                     {{#addblock}}
                         <a class="btn btn-sm btn-outline-primary" href="{{url}}">{{name}}</a>
                     {{/addblock}}
+                    {{#aiquestionsurl}}
+                        <a class="btn btn-sm btn-outline-info" href="{{aiquestionsurl}}">{{#str}}ai:questionsbutton, mod_learningunit{{/str}}</a>
+                        {{{aihelp}}}
+                    {{/aiquestionsurl}}
                 </div>
             </div>
         </section>

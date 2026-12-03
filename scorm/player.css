@@ -270,6 +270,16 @@ figcaption,
     color: var(--lu-muted);
 }
 
+.lu-ailabel {
+    display: inline-block;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    background: #cff4fc;
+    color: #055160;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
 .lu-video {
     position: relative;
     padding-top: 56.25%;

@@ -1,10 +1,10 @@
 # Learning unit (mod_learningunit)
 
 Activity module of Moodle in Niedersachsen e. V.: self-contained learning units made of pages and blocks.
-Teachers build units by hand; optional AI assistance through the Moodle AI subsystem follows in a later
-version (companion plugin `aiplacement_aiauthoring`).
+Teachers build units by hand; optional AI assistance runs through the Moodle AI subsystem
+(companion plugin `aiplacement_aiauthoring`). The unit works completely without AI.
 
-## Status: build 2026112218 (release 0.10.0, alpha) – stage 1f
+## Status: build 2026112220 (release 0.12.0, alpha) – stage 2 (AI assistance)
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)
@@ -70,8 +70,32 @@ version (companion plugin `aiplacement_aiauthoring`).
   `cmi.core.score.raw` (0–100), `cmi.core.lesson_status` (completed at the end of the way) and keeps progress
   and answers in `cmi.suspend_data` (up to 4000 characters).
 
-Planned next builds: AI assistance (texts, questions,
-AI images with CC0 licence and the label "AI generated"), export (`.lu.zip`, SCORM 1.2).
+## AI assistance (optional)
+
+Only shown when `aiplacement_aiauthoring` is installed and enabled, a provider offers the action and the
+teacher has the capability of the placement. AI tools switched off in the course or activity settings are
+respected. Before the first request the teacher accepts the AI usage policy of the site.
+
+- **Draft with AI** (text and note blocks): writes a new text or revises the text of the block. Options:
+  length, target group, use the texts of the page as material. The draft is put into the editor and only
+  saved with the block. The answer is cleaned to a few HTML tags without attributes.
+- **Questions with AI** (per page, editor overview): multiple choice, true/false, short answer and – if
+  installed – gap fill (`qtype_gapfill`). The AI answers in JSON; every question is checked and shown for
+  review. Selected questions are imported as Moodle XML into the category "AI questions" of the unit's
+  question bank and added to the page as question blocks.
+- **Graphic with AI (SVG)** (image block, needs only *Generate text*, so it works with Claude): the AI writes
+  an SVG graphic (labelled diagrams, cycles, timelines, simple illustrations). The code is parsed without
+  network access and entities and copied into a new document with an allow-list of drawing elements and
+  presentation attributes; scripts, event handlers, `<style>`, images, `foreignObject` and links to anything
+  outside the graphic are dropped. Then it is handled like an AI picture (preview, CC0, label).
+- **Create picture with AI** (image block, needs a provider with *Generate image*): preview first; the
+  picture is copied into the form with licence *Public domain* (CC0), author "AI-generated" and is
+  permanently labelled "AI-generated" in the unit and the SCORM package. The label is bound to the content
+  hash of the picture and disappears only when the picture is replaced.
+
+Requests and page texts are placed between fixed delimiters; delimiters in them are removed, so text cannot
+pose as instruction. Requests are limited to 2000 characters, page material to 6000. Drafts are kept in the
+session for one hour only.
 
 ## Requirements
 
@@ -101,12 +125,21 @@ Copy the folder `learningunit` to `mod/` (Moodle 5.1 and later: `public/mod/`) a
 - Block content is printed with `format_text()`; files are served only to users who may view the unit.
 - Settings of image and video blocks are stored as JSON, cleaned with `PARAM_TEXT` and printed with `s()`;
   video links must be absolute `http`/`https` URLs.
+- AI: no provider is called directly; all checks (placement, capability, action, provider, course/activity
+  setting, AI policy) are done by `aiplacement_aiauthoring`. AI answers are untrusted: text is reduced to an
+  allow-list of tags without attributes and passed through `clean_text()`; questions are plain text, escaped
+  before they become Moodle XML; AI pictures are only taken from the teacher's own draft area and checked by
+  content hash.
 
 ## Privacy
 
 The plugin stores which pages a user has viewed and when (`learningunit_progress`) and one attempt per user
 with the marks (`learningunit_attempt`); the answers are stored by the question engine. Export and deletion
 are handled by the privacy API.
+
+AI requests, the AI answers and the acceptance of the AI usage policy are stored by the Moodle AI subsystem,
+not by this plugin. Requests are sent to the external AI provider configured by the site; do not enter
+personal data of learners.
 
 ## Licence
 

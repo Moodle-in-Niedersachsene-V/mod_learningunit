@@ -30,7 +30,7 @@ namespace mod_learningunit\local;
  */
 final class media_block {
     /** @var string[] Settings kept for image blocks. */
-    private const IMAGE_KEYS = ['alt', 'decorative', 'caption', 'attribution', 'licenseurl', 'sourceurl'];
+    private const IMAGE_KEYS = ['alt', 'decorative', 'caption', 'attribution', 'licenseurl', 'sourceurl', 'aihash'];
 
     /** @var string[] Settings that hold links. */
     private const URL_KEYS = ['url', 'licenseurl', 'sourceurl'];
@@ -84,6 +84,9 @@ final class media_block {
             $value = $settings[$key] ?? '';
             if ($key === 'decorative') {
                 $clean[$key] = !empty($value) ? 1 : 0;
+            } else if ($key === 'aihash') {
+                // Content hash of a picture created with AI.
+                $clean[$key] = preg_match('~^[0-9a-f]{40}$~', (string) $value) ? (string) $value : '';
             } else if (in_array($key, self::URL_KEYS, true)) {
                 $clean[$key] = self::is_allowed_url((string) $value) ? (string) $value : '';
             } else {
@@ -146,6 +149,31 @@ final class media_block {
     }
 
     /**
+     * Whether the picture of an image block was created with AI.
+     *
+     * The label belongs to the picture: settings store the content hash of the
+     * AI picture, and the label disappears when the picture is replaced.
+     *
+     * @param \stored_file $file The picture.
+     * @param array $settings The settings of the block.
+     * @return bool
+     */
+    public static function is_ai_generated(\stored_file $file, array $settings): bool {
+        $hash = (string) ($settings['aihash'] ?? '');
+        return $hash !== '' && $hash === $file->get_contenthash();
+    }
+
+    /**
+     * Label "KI-generiert" for a picture created with AI.
+     *
+     * @param string $class CSS class of the label.
+     * @return string HTML
+     */
+    public static function ai_label(string $class): string {
+        return \html_writer::span(get_string('ai:generated', 'mod_learningunit'), $class);
+    }
+
+    /**
      * HTML of an image block for learners.
      *
      * @param \context_module $context The module context.
@@ -174,6 +202,9 @@ final class media_block {
         ]);
 
         $caption = '';
+        if (self::is_ai_generated($file, $settings)) {
+            $caption .= \html_writer::div(self::ai_label('badge bg-info text-dark mod-learningunit-ailabel'));
+        }
         if (($settings['caption'] ?? '') !== '') {
             $caption .= \html_writer::div(s($settings['caption']));
         }
@@ -275,7 +306,9 @@ final class media_block {
         $file = self::get_image_file($context, (int) $block->id);
         $name = $file ? $file->get_filename() : '';
         $alt = (string) ($settings['alt'] ?? '');
-        return trim($name . ($alt !== '' ? ' – ' . $alt : ''));
+        $isai = $file && self::is_ai_generated($file, $settings);
+        $label = $isai ? ' (' . get_string('ai:generated', 'mod_learningunit') . ')' : '';
+        return trim($name . $label . ($alt !== '' ? ' – ' . $alt : ''));
     }
 
     /**

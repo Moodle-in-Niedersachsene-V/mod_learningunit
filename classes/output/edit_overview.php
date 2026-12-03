@@ -61,6 +61,8 @@ final class edit_overview implements \renderable, \templatable {
         $pages = array_values($pagesbyid);
         $pagecount = count($pages);
         $pagedata = [];
+        $aiquestions = \mod_learningunit\local\ai_assistant::text_available($context);
+        $aihelp = $aiquestions ? $output->help_icon('ai:questionsbutton', 'mod_learningunit') : '';
 
         foreach ($pages as $index => $page) {
             $blocks = array_values($this->manager->get_blocks($page->id));
@@ -115,6 +117,10 @@ final class edit_overview implements \renderable, \templatable {
                 'addblock' => $addblock,
                 'editurl' => $this->url('/mod/learningunit/editpage.php', ['pageid' => $page->id]),
                 'ruleurl' => $this->url('/mod/learningunit/editrule.php', ['pageid' => $page->id]),
+                'aiquestionsurl' => $aiquestions
+                    ? $this->url('/mod/learningunit/ai.php', ['mode' => 'questions', 'pageid' => $page->id])
+                    : '',
+                'aihelp' => $aihelp,
                 'rulesummary' => page_rules::describe($page, $pagesbyid),
                 'rulewarning' => page_rules::has_rule($page) && !page_rules::is_usable($page, $pageids),
                 'deleteurl' => $this->url('/mod/learningunit/edit.php', ['action' => 'deletepage', 'itemid' => $page->id]),

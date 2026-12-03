@@ -239,6 +239,9 @@ final class scorm_export {
             'alt' => $alt,
         ]);
         $caption = '';
+        if (media_block::is_ai_generated($file, $settings)) {
+            $caption .= \html_writer::div(media_block::ai_label('lu-ailabel'));
+        }
         if (($settings['caption'] ?? '') !== '') {
             $caption .= \html_writer::div(s($settings['caption']));
         }

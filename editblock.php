@@ -28,6 +28,7 @@ use mod_learningunit\form\block_form;
 use mod_learningunit\form\image_block_form;
 use mod_learningunit\form\question_block_form;
 use mod_learningunit\form\video_block_form;
+use mod_learningunit\local\ai_assistant;
 use mod_learningunit\local\block_layout;
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
@@ -39,6 +40,9 @@ $id = required_param('id', PARAM_INT);
 $blockid = optional_param('blockid', 0, PARAM_INT);
 $pageid = optional_param('pageid', 0, PARAM_INT);
 $type = optional_param('type', block_types::TEXT, PARAM_ALPHA);
+// Set when the teacher comes back from ai.php with a draft text or picture.
+$aidraft = optional_param('aidraft', 0, PARAM_BOOL);
+$aiimage = optional_param('aiimage', 0, PARAM_BOOL);
 
 [$course, $cm] = get_course_and_cm_from_cmid($id, 'learningunit');
 require_login($course, false, $cm);
@@ -66,6 +70,31 @@ $PAGE->set_url($url);
 $PAGE->set_title(format_string($unit->name));
 $PAGE->set_heading(format_string($course->fullname));
 $PAGE->set_activity_record($unit);
+
+/**
+ * Button to the AI support for this block, with help icon; empty if AI is not available.
+ *
+ * @param string $mode text, image or svg.
+ * @param bool $available Whether the AI action is available.
+ * @param array $params Parameters of ai.php.
+ * @return string HTML
+ */
+function mod_learningunit_ai_button(string $mode, bool $available, array $params): string {
+    global $OUTPUT;
+    if (!$available) {
+        return '';
+    }
+    $keys = ['text' => 'ai:draftbutton', 'image' => 'ai:createimagebutton', 'svg' => 'ai:createsvgbutton'];
+    $key = $keys[$mode];
+    $button = $OUTPUT->single_button(
+        new moodle_url('/mod/learningunit/ai.php', ['mode' => $mode] + $params),
+        get_string($key, 'mod_learningunit'),
+        'get'
+    );
+    return html_writer::div($button . ' ' . $OUTPUT->help_icon($key, 'mod_learningunit'), 'd-flex align-items-center gap-2 mb-3');
+}
+
+$aiparams = ['id' => $cm->id, 'pageid' => $pageid, 'blockid' => $blockid, 'type' => $type];
 
 if ($type === block_types::QUESTION) {
     $questionblocks = new question_blocks($context);
@@ -116,8 +145,7 @@ if ($type === block_types::IMAGE) {
         $blockid ?: null,
         $fileoptions
     );
-    $form = new image_block_form($url, ['fileoptions' => $fileoptions]);
-    $form->set_data([
+    $formvalues = [
         'id' => $cm->id,
         'pageid' => $pageid,
         'blockid' => $blockid,
@@ -127,7 +155,19 @@ if ($type === block_types::IMAGE) {
         'decorative' => $settings['decorative'] ?? 0,
         'caption' => $settings['caption'] ?? '',
         'attribution' => $settings['attribution'] ?? '',
-    ]);
+    ];
+    // A picture created on ai.php replaces the picture in the file manager; it is saved with the form.
+    $imagedraft = ai_assistant::get_draft($cm->id, 'image');
+    $imagedraftmatches = $imagedraft && (int) $imagedraft['pageid'] === $pageid && (int) $imagedraft['blockid'] === $blockid;
+    $aiimageinserted = false;
+    if ($aiimage && $imagedraftmatches && ai_assistant::copy_draft_image($imagedraft, $draftitemid)) {
+        $aiimageinserted = true;
+        $formvalues['alt'] = core_text::substr($imagedraft['description'], 0, 255);
+        $formvalues['decorative'] = 0;
+        $formvalues['attribution'] = get_string('ai:imageattribution', 'mod_learningunit');
+    }
+    $form = new image_block_form($url, ['fileoptions' => $fileoptions]);
+    $form->set_data($formvalues);
     if ($form->is_cancelled()) {
         redirect($returnurl);
     }
@@ -158,11 +198,25 @@ if ($type === block_types::IMAGE) {
                 $newsettings = array_merge($newsettings, $external);
             }
         }
+        // The label "KI-generiert" belongs to the picture: it stays as long as this picture is used.
+        $newsettings['aihash'] = $filechanged ? '' : ($settings['aihash'] ?? '');
+        if ($newfile && $imagedraftmatches && $newfile->get_contenthash() === $imagedraft['contenthash']) {
+            $newsettings['aihash'] = $newfile->get_contenthash();
+            ai_assistant::clear_draft($cm->id, 'image');
+        }
         $manager->update_block($savedid, media_block::encode(block_types::IMAGE, $newsettings), FORMAT_PLAIN);
         $manager->set_block_width($savedid, (int) $data->width);
         redirect($returnurl);
     }
     echo $OUTPUT->header();
+    if ($aiimageinserted) {
+        echo $OUTPUT->notification(get_string('ai:imageinserted', 'mod_learningunit'), 'info');
+    }
+    $aibuttons = mod_learningunit_ai_button('svg', ai_assistant::text_available($context), $aiparams)
+        . mod_learningunit_ai_button('image', ai_assistant::image_available($context), $aiparams);
+    if ($aibuttons !== '') {
+        echo html_writer::div($aibuttons, 'd-flex flex-wrap gap-3');
+    }
     $form->display();
     echo $OUTPUT->footer();
     exit;
@@ -216,6 +270,17 @@ $formdata = file_prepare_standard_editor(
     $blockid ?: null
 );
 
+// A text created on ai.php is put into the editor; it is saved with the form.
+$textdraftinserted = false;
+$textdraft = $aidraft ? ai_assistant::get_draft($cm->id, 'text') : null;
+$textdraftmatches = $textdraft && (int) $textdraft['pageid'] === $pageid && (int) $textdraft['blockid'] === $blockid;
+if ($textdraftmatches && $textdraft['type'] === $type) {
+    $formdata->content_editor['text'] = $textdraft['html'];
+    $formdata->content_editor['format'] = FORMAT_HTML;
+    ai_assistant::clear_draft($cm->id, 'text');
+    $textdraftinserted = true;
+}
+
 $form = new block_form($url, ['type' => $type, 'editoroptions' => $editoroptions]);
 $form->set_data($formdata);
 
@@ -239,5 +304,9 @@ if ($data = $form->get_data()) {
 }
 
 echo $OUTPUT->header();
+if ($textdraftinserted) {
+    echo $OUTPUT->notification(get_string('ai:draftinserted', 'mod_learningunit'), 'info');
+}
+echo mod_learningunit_ai_button('text', ai_assistant::text_available($context), $aiparams);
 $form->display();
 echo $OUTPUT->footer();
