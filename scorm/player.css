@@ -1,0 +1,212 @@
+/* Layout of learning units exported as SCORM 1.2 package (mod_learningunit). */
+body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    line-height: 1.5;
+    color: #1d2125;
+    background: #fff;
+}
+
+.lu-unit {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 1rem;
+}
+
+.lu-layout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+}
+
+.lu-toc {
+    flex: 1 1 220px;
+    max-width: 300px;
+}
+
+.lu-toc ol {
+    margin: 0;
+    padding-left: 1.2rem;
+}
+
+.lu-toc li {
+    margin-bottom: 0.3rem;
+}
+
+.lu-toc .lu-current {
+    font-weight: bold;
+}
+
+.lu-toc .lu-locked,
+.lu-toc .lu-skipped {
+    color: #6a737b;
+}
+
+.lu-toc .lu-skipped span {
+    text-decoration: line-through;
+}
+
+.lu-main {
+    flex: 3 1 480px;
+    min-width: 0;
+}
+
+.lu-progress {
+    height: 0.5rem;
+    margin-bottom: 1rem;
+    background: #e9ecef;
+    border-radius: 0.25rem;
+}
+
+.lu-progressbar {
+    width: 0;
+    height: 100%;
+    background: #0f6cbf;
+    border-radius: 0.25rem;
+}
+
+.lu-row {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0 -0.5rem;
+}
+
+.lu-block {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0 0.5rem;
+    margin-bottom: 1rem;
+}
+
+@media (min-width: 768px) {
+    .lu-w8 {
+        width: 66.6667%;
+    }
+
+    .lu-w6 {
+        width: 50%;
+    }
+
+    .lu-w4 {
+        width: 33.3333%;
+    }
+}
+
+.lu-block img,
+.lu-block video {
+    max-width: 100%;
+    height: auto;
+}
+
+.lu-notebox {
+    padding: 0.75rem 1rem;
+    background: #fff8e1;
+    border-left: 4px solid #f0ad4e;
+}
+
+.lu-notetitle {
+    font-weight: bold;
+}
+
+figure {
+    margin: 0;
+}
+
+figcaption,
+.lu-small {
+    font-size: 0.875rem;
+    color: #495057;
+}
+
+.lu-video {
+    position: relative;
+    padding-top: 56.25%;
+}
+
+.lu-video iframe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+.lu-question,
+.lu-unsupported {
+    padding: 1rem;
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 0.25rem;
+}
+
+.lu-answers label {
+    display: block;
+    margin: 0.25rem 0;
+}
+
+.lu-answers input[type="text"] {
+    padding: 0.3rem;
+    font-size: 1rem;
+}
+
+.lu-matchrow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 0.5rem;
+}
+
+.lu-stem {
+    flex: 1 1 200px;
+}
+
+.lu-check,
+.lu-nav button {
+    padding: 0.4rem 1rem;
+    margin-top: 0.5rem;
+    font-size: 1rem;
+    color: #fff;
+    cursor: pointer;
+    background: #0f6cbf;
+    border: 0;
+    border-radius: 0.25rem;
+}
+
+.lu-check:disabled,
+.lu-nav button:disabled {
+    cursor: default;
+    background: #8e9aa6;
+}
+
+.lu-feedback {
+    margin-top: 0.5rem;
+}
+
+.lu-feedback.lu-correct {
+    padding: 0.5rem;
+    background: #d7f1df;
+}
+
+.lu-feedback.lu-partial {
+    padding: 0.5rem;
+    background: #fff3cd;
+}
+
+.lu-feedback.lu-wrong {
+    padding: 0.5rem;
+    background: #f8d7da;
+}
+
+.lu-nav {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 1.5rem;
+}
+
+[hidden] {
+    display: none;
+}

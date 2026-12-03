@@ -124,22 +124,63 @@ final class question_transfer {
     }
 
     /**
-     * Copy the questions of a unit into the default question bank of the course.
+     * Question banks of the course into which the user may add questions.
+     *
+     * @param \stdClass $course The course.
+     * @return array Course module id => name; the shared bank of the course (system type) first.
+     */
+    public static function get_target_banks(\stdClass $course): array {
+        $helper = \core_question\local\bank\question_bank_helper::class;
+        $modname = $helper::get_default_question_bank_activity_name();
+        $system = $helper::get_default_open_instance_system_type($course);
+        $banks = [];
+        foreach (get_fast_modinfo($course)->get_instances_of($modname) as $cm) {
+            if ($cm->deletioninprogress) {
+                continue;
+            }
+            $context = \context_module::instance($cm->id);
+            if (!has_capability('moodle/question:add', $context)) {
+                continue;
+            }
+            $banks[(int) $cm->id] = $cm->get_formatted_name();
+        }
+        if ($system && isset($banks[(int) $system->id])) {
+            $banks = [(int) $system->id => $banks[(int) $system->id]] + $banks;
+        }
+        return $banks;
+    }
+
+    /**
+     * Copy the questions of a unit into a question bank of the course.
      *
      * A new category named after the unit is created there. Repeated copies create new copies.
      *
      * @param \stdClass $unit The learning unit.
      * @param \context_module $context The module context of the unit.
      * @param \stdClass $course The course.
-     * @return array ['count' => int copied questions, 'bankcmid' => int course module of the course bank]
+     * @param int $bankcmid Course module of the target bank; 0 for the shared bank of the course (created if missing).
+     * @return array ['count' => int copied questions, 'bankcmid' => int course module of the target bank]
      * @throws \moodle_exception If there are no questions or the user may not add questions there.
      */
-    public static function copy_to_course_bank(\stdClass $unit, \context_module $context, \stdClass $course): array {
+    public static function copy_to_course_bank(
+        \stdClass $unit,
+        \context_module $context,
+        \stdClass $course,
+        int $bankcmid = 0
+    ): array {
         $questions = (new question_blocks($context))->get_latest_questions();
         if (!$questions) {
             throw new \moodle_exception('noquestionsinbank', 'mod_learningunit');
         }
-        $bank = \core_question\local\bank\question_bank_helper::get_default_open_instance_system_type($course, true);
+        $helper = \core_question\local\bank\question_bank_helper::class;
+        if ($bankcmid) {
+            $bank = get_fast_modinfo($course)->get_cm($bankcmid);
+            if ($bank->modname !== $helper::get_default_question_bank_activity_name()) {
+                throw new \moodle_exception('error:invalidbank', 'mod_learningunit');
+            }
+        } else {
+            $bank = $helper::get_default_open_instance_system_type($course, true);
+        }
         $bankcontext = \context_module::instance($bank->id);
         require_capability('moodle/question:add', $bankcontext);
 

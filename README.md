@@ -4,7 +4,7 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance through the Moodle AI subsystem follows in a later
 version (companion plugin `aiplacement_aiauthoring`).
 
-## Status: build 2026112214 (release 0.8.0, alpha) – stage 1f
+## Status: build 2026112215 (release 0.9.0, alpha) – stage 1f
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)
@@ -53,15 +53,23 @@ version (companion plugin `aiplacement_aiauthoring`).
 - Editor hints: missing picture, missing licence, missing video link, and pictures in text blocks that are
   loaded from other servers (for example after copying text from a website)
 - Events for every change of the content
-- **Copy questions to the course question bank** (editor button): all questions of the unit's question bank
-  are copied with Moodle XML into a new category named after the unit in the default question bank of the
-  course (`mod_qbank`). Needs `moodle/question:add` there. Repeated copies create new copies.
+- **Copy questions to a question bank of the course** (editor button): all questions of the unit's question
+  bank are copied with Moodle XML into a new category named after the unit. The teacher chooses the target
+  among the question banks (`mod_qbank`) of the course in which they may add questions; the shared bank of
+  the course comes first (it is created if it does not exist). Repeated copies create new copies.
 - **Export / import as `.lu.zip`** (editor buttons): the package contains `manifest.json` (pages, blocks,
   widths, rules, settings), `files/` (pictures of the blocks) and `questions.xml` (questions of the question
   blocks as Moodle XML). The import appends the pages to the current unit and puts the questions into a new
   category of its question bank; optionally the navigation settings are taken over.
+- **SCORM 1.2 export** (editor button): one SCO with all pages (table of contents, columns, pictures, PeerTube
+  and YouTube videos embedded, other videos as link) and a small player (`scorm/player.js`, `scorm/player.css`).
+  Questions of the types true/false, multiple choice, short answer, numerical and matching are checked by the
+  player (one try); other types are listed before the download and left out. Navigation mode, "next page only
+  after answering" and page rules work as in Moodle; skipped pages do not count. The package reports
+  `cmi.core.score.raw` (0–100), `cmi.core.lesson_status` (completed at the end of the way) and keeps progress
+  and answers in `cmi.suspend_data` (up to 4000 characters).
 
-Planned next builds: SCORM 1.2 export, AI assistance (texts, questions,
+Planned next builds: AI assistance (texts, questions,
 AI images with CC0 licence and the label "AI generated"), export (`.lu.zip`, SCORM 1.2).
 
 ## Requirements

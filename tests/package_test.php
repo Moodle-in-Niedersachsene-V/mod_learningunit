@@ -176,4 +176,24 @@ final class package_test extends \advanced_testcase {
         // The questions of the unit stay where they are.
         $this->assertCount(1, (new question_blocks($context))->get_latest_questions());
     }
+
+    /**
+     * The questions can be copied into a bank chosen by the teacher.
+     */
+    public function test_copy_to_chosen_bank(): void {
+        global $DB;
+        [$unit, $context] = $this->create_source_unit();
+        $bank = $this->getDataGenerator()->create_module('qbank', ['course' => $this->course->id, 'name' => 'Maths 7a']);
+        $banks = question_transfer::get_target_banks($this->course);
+        $this->assertArrayHasKey((int) $bank->cmid, $banks);
+
+        $result = question_transfer::copy_to_course_bank($unit, $context, $this->course, (int) $bank->cmid);
+        $this->assertSame((int) $bank->cmid, $result['bankcmid']);
+        $bankcontext = \context_module::instance($bank->cmid);
+        $this->assertTrue($DB->record_exists('question_categories', ['contextid' => $bankcontext->id, 'name' => $unit->name]));
+
+        // Other activities are not accepted as target.
+        $this->expectException(\moodle_exception::class);
+        question_transfer::copy_to_course_bank($unit, $context, $this->course, (int) $unit->cmid);
+    }
 }

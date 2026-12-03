@@ -134,6 +134,7 @@ final class edit_overview implements \renderable, \templatable {
             'copyquestionsurl' => $this->url('/mod/learningunit/copyquestions.php', []),
             'exporturl' => $this->url('/mod/learningunit/export.php', ['sesskey' => sesskey()]),
             'importurl' => $this->url('/mod/learningunit/import.php', []),
+            'scormurl' => $this->url('/mod/learningunit/scorm.php', []),
             'viewurl' => $this->url('/mod/learningunit/view.php', []),
         ];
     }
