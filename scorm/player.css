@@ -141,8 +141,14 @@ figcaption,
 }
 
 .lu-answers label {
-    display: block;
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
     margin: 0.25rem 0;
+}
+
+.lu-answertext p {
+    margin: 0;
 }
 
 .lu-answers input[type="text"] {
@@ -205,6 +211,14 @@ figcaption,
     align-items: center;
     justify-content: space-between;
     margin-top: 1.5rem;
+}
+
+.lu-error {
+    padding: 0.5rem;
+    margin-bottom: 1rem;
+    font-family: monospace;
+    color: #842029;
+    background: #f8d7da;
 }
 
 [hidden] {

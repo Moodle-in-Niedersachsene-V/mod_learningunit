@@ -91,7 +91,8 @@ final class scorm_export {
                     continue;
                 }
                 $width = block_layout::clean($block->width);
-                $blockshtml .= \html_writer::div($html, 'lu-block lu-w' . $width . ' lu-' . $block->type);
+                // The type class has its own prefix, so it never collides with classes of the player (lu-question).
+                $blockshtml .= \html_writer::div($html, 'lu-block lu-w' . $width . ' lu-type-' . $block->type);
             }
             $title = format_string($page->title, true, ['context' => $this->context]);
             $sections .= \html_writer::tag(

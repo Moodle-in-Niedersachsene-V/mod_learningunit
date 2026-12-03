@@ -113,6 +113,9 @@ final class scorm_export_test extends \advanced_testcase {
         );
         $this->assertCount(5, $data['pages'][0]['questions']);
         $this->assertStringContainsString('lu-unsupported', $html);
+        // Block wrappers carry the type with its own prefix; only the question boxes have the class lu-question.
+        $this->assertStringContainsString('lu-type-question', $html);
+        $this->assertSame(5, substr_count($html, 'class="lu-question"'));
     }
 
     /**

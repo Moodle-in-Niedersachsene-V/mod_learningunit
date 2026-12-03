@@ -10,6 +10,20 @@
 (function() {
     'use strict';
 
+    // Errors are shown on the page, so they can be reported without browser tools.
+    var showError = function(error) {
+        var main = document.querySelector('.lu-main') || document.body;
+        var box = document.createElement('div');
+        box.className = 'lu-error';
+        box.setAttribute('role', 'alert');
+        box.textContent = 'Player error: ' + (error && error.message ? error.message : String(error))
+            + (error && error.stack ? ' | ' + String(error.stack).split('\n').slice(0, 3).join(' | ') : '');
+        main.insertBefore(box, main.firstChild);
+    };
+    window.addEventListener('error', function(event) {
+        showError(event.error || event.message);
+    });
+
     var data = JSON.parse(document.getElementById('lu-data').textContent);
     var str = data.strings;
     var pages = data.pages;
@@ -290,34 +304,44 @@
     var renderQuestion = function(box) {
         var qkey = box.getAttribute('data-question');
         var q = questions[qkey];
+        if (!q) {
+            return;
+        }
         box.appendChild(element('div', {'class': 'lu-qtext'}, q.text));
         var answers = element('div', {'class': 'lu-answers'});
         var name = 'lu-' + qkey;
         if (q.type === 'truefalse') {
             [[str.scormtrue, '1'], [str.scormfalse, '0']].forEach(function(option) {
                 var label = element('label');
-                label.appendChild(element('input', {type: 'radio', name: name, value: option[1]}));
+                label.appendChild(element('input', {type: 'radio', name: name, id: name + '-' + option[1], value: option[1]}));
                 label.appendChild(document.createTextNode(' ' + option[0]));
                 answers.appendChild(label);
             });
         } else if (q.type === 'multichoice') {
             q.answers.forEach(function(answer, index) {
                 var label = element('label');
-                label.appendChild(element('input', {type: q.single ? 'radio' : 'checkbox', name: name, value: String(index)}));
-                label.appendChild(element('span', {}, ' ' + answer.text));
+                label.appendChild(element('input', {
+                    type: q.single ? 'radio' : 'checkbox',
+                    name: name,
+                    id: name + '-' + index,
+                    value: String(index)
+                }));
+                label.appendChild(element('span', {'class': 'lu-answertext'}, answer.text));
                 answers.appendChild(label);
             });
         } else if (q.type === 'shortanswer' || q.type === 'numerical') {
             answers.appendChild(element('input', {
                 type: 'text',
+                name: name,
+                id: name + '-answer',
                 'aria-label': str.scormyouranswer,
                 inputmode: q.type === 'numerical' ? 'decimal' : 'text'
             }));
         } else if (q.type === 'match') {
-            q.stems.forEach(function(stem) {
+            q.stems.forEach(function(stem, index) {
                 var row = element('div', {'class': 'lu-matchrow'});
                 var text = element('div', {'class': 'lu-stem'}, stem.text);
-                var select = element('select', {'aria-label': text.textContent});
+                var select = element('select', {'aria-label': text.textContent, name: name + '-' + index, id: name + '-' + index});
                 select.appendChild(element('option', {value: ''}, ''));
                 select.options[0].textContent = str.scormchoose;
                 q.choices.forEach(function(choice) {
@@ -378,9 +402,10 @@
 
         toc.innerHTML = '';
         var list = element('ol');
-        pages.forEach(function(entry, index) {
+        pages.forEach(function(entry) {
             var item = element('li');
-            var label = (index + 1) + '. ' + entry.title;
+            // The numbers come from the ordered list.
+            var label = entry.title;
             if (entry.key === current) {
                 item.className = 'lu-current';
                 item.appendChild(element('span', {'aria-current': 'page'})).textContent = label;
@@ -441,14 +466,29 @@
         report(nav);
     };
 
-    document.querySelectorAll('.lu-question').forEach(renderQuestion);
+    document.querySelectorAll('.lu-question[data-question]').forEach(function(box) {
+        try {
+            renderQuestion(box);
+        } catch (error) {
+            showError(error);
+        }
+    });
     window.addEventListener('beforeunload', function() {
         if (api) {
             api.LMSFinish('');
             api = null;
         }
     });
+    if (keys.indexOf(state.current) < 0) {
+        state.current = keys[0] || null;
+    }
     if (state.current) {
-        show(state.current);
+        try {
+            show(state.current);
+        } catch (error) {
+            showError(error);
+        }
+    } else {
+        showError('no pages in package');
     }
 })();
