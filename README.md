@@ -4,7 +4,7 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance through the Moodle AI subsystem follows in a later
 version (companion plugin `aiplacement_aiauthoring`).
 
-## Status: build 2026112217 (release 0.9.2, alpha) – stage 1f
+## Status: build 2026112218 (release 0.10.0, alpha) – stage 1f
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)
@@ -63,7 +63,8 @@ version (companion plugin `aiplacement_aiauthoring`).
   category of its question bank; optionally the navigation settings are taken over.
 - **SCORM 1.2 export** (editor button): one SCO with all pages (table of contents, columns, pictures, PeerTube
   and YouTube videos embedded, other videos as link) and a small player (`scorm/player.js`, `scorm/player.css`).
-  Questions of the types true/false, multiple choice, short answer, numerical and matching are checked by the
+  Questions of the types true/false, multiple choice, short answer, numerical, matching and gap fill
+  (`qtype_gapfill`, text fields or drop-down lists; drag and drop is shown as drop-down) are checked by the
   player (one try); other types are listed before the download and left out. Navigation mode, "next page only
   after answering" and page rules work as in Moodle; skipped pages do not count. The package reports
   `cmi.core.score.raw` (0–100), `cmi.core.lesson_status` (completed at the end of the way) and keeps progress

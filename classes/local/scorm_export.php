@@ -21,7 +21,8 @@ namespace mod_learningunit\local;
  *
  * The package runs without Moodle: one HTML page with all pages of the unit, a small
  * player script (scorm/player.js) and the pictures. Questions are converted for the
- * player for the types true/false, multiple choice, short answer, numerical and matching;
+ * player for the types true/false, multiple choice, short answer, numerical, matching and
+ * gap fill (qtype_gapfill);
  * other types are shown as a note and do not count. Page rules and the navigation mode
  * work as in Moodle. Score and status are sent to the LMS (cmi.core.score.raw, lesson_status).
  *
@@ -31,7 +32,7 @@ namespace mod_learningunit\local;
  */
 final class scorm_export {
     /** @var string[] Question types the player can show and check. */
-    public const SUPPORTED_QTYPES = ['truefalse', 'multichoice', 'shortanswer', 'numerical', 'match'];
+    public const SUPPORTED_QTYPES = ['truefalse', 'multichoice', 'shortanswer', 'numerical', 'match', 'gapfill'];
 
     /** @var array Files to put into the package: path in the package => stored_file or [string content]. */
     private array $files = [];
@@ -97,7 +98,7 @@ final class scorm_export {
             $title = format_string($page->title, true, ['context' => $this->context]);
             $sections .= \html_writer::tag(
                 'section',
-                \html_writer::tag('h2', s($title)) . \html_writer::div($blockshtml, 'lu-row'),
+                \html_writer::tag('h2', s($title), ['class' => 'lu-pagetitle']) . \html_writer::div($blockshtml, 'lu-row'),
                 ['class' => 'lu-page', 'id' => $key, 'data-page' => $key, 'hidden' => 'hidden']
             );
             $entry = ['key' => $key, 'title' => $title, 'questions' => $questionkeys];
@@ -379,11 +380,19 @@ final class scorm_export {
         if (!in_array($qtype, self::SUPPORTED_QTYPES, true)) {
             return null;
         }
+        $questiontext = $question->questiontext;
+        if ($qtype === 'gapfill') {
+            // The gaps become markers that survive the text cleaning; the player puts the fields there.
+            $questiontext = '';
+            foreach (array_values($question->textfragments) as $index => $fragment) {
+                $questiontext .= ($index > 0 ? '[[LUGAP_' . $index . ']]' : '') . $fragment;
+            }
+        }
         $data = [
             'type' => $qtype,
             'mark' => (float) $question->defaultmark,
             'text' => $html(
-                $question->questiontext,
+                $questiontext,
                 (int) $question->questiontextformat,
                 'question',
                 'questiontext',
@@ -456,6 +465,25 @@ final class scorm_export {
                     $data['answers'][] = $entry;
                 }
                 break;
+            case 'gapfill':
+                $data['gaps'] = array_values(array_map('strval', $question->places));
+                $data['casesensitive'] = !empty($question->casesensitive);
+                $data['disableregex'] = !empty($question->disableregex);
+                $data['noduplicates'] = !empty($question->noduplicates);
+                $data['display'] = in_array($question->answerdisplay, ['dropdown', 'dragdrop'], true) ? 'select' : 'text';
+                $options = [];
+                foreach ($question->allanswers as $answer) {
+                    foreach (explode('|', (string) $answer) as $option) {
+                        $option = trim(htmlspecialchars_decode($option));
+                        if ($option !== '' && !preg_match('/^!.*!$/', $option)) {
+                            $options[$option] = $option;
+                        }
+                    }
+                }
+                $options = array_values($options);
+                sort($options, SORT_NATURAL | SORT_FLAG_CASE);
+                $data['options'] = $options;
+                break;
             case 'match':
                 $data['stems'] = [];
                 foreach ($question->stems as $stemid => $stem) {
@@ -481,7 +509,7 @@ final class scorm_export {
     private function player_strings(): array {
         $keys = ['scormcheck', 'scormcorrect', 'scormpartial', 'scormwrong', 'scormnext', 'scormprevious', 'scormend',
             'scormlocked', 'scormyouranswer', 'scormchoose', 'tableofcontents', 'scormscore', 'scormskipped', 'scormtrue',
-            'scormfalse'];
+            'scormfalse', 'scormpageof', 'scormgap'];
         $strings = [];
         foreach ($keys as $key) {
             $strings[$key] = get_string($key, 'mod_learningunit');
@@ -505,11 +533,17 @@ final class scorm_export {
             . '<html lang="' . s($lang) . '"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<title>' . $title . '</title><link rel="stylesheet" href="player.css"></head><body>'
-            . '<div class="lu-unit"><h1>' . $title . '</h1>'
-            . '<div class="lu-layout"><nav class="lu-toc" aria-label="' . s($data['strings']['tableofcontents']) . '"></nav>'
-            . '<main class="lu-main"><div class="lu-progress"><div class="lu-progressbar"></div></div>'
+            . '<div class="lu-app">'
+            . '<header class="lu-header"><div class="lu-headline"><h1>' . $title . '</h1>'
+            . '<span class="lu-counter" aria-live="polite"></span></div>'
+            . '<div class="lu-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100">'
+            . '<div class="lu-progressbar"></div></div></header>'
+            . '<div class="lu-layout">'
+            . '<aside class="lu-sidebar"><button type="button" class="lu-toctoggle" aria-expanded="false"></button>'
+            . '<nav class="lu-toc" aria-label="' . s($data['strings']['tableofcontents']) . '"></nav></aside>'
+            . '<main class="lu-main"><div class="lu-card">'
             . $sections
-            . '<div class="lu-nav"><button type="button" class="lu-prev"></button>'
+            . '</div><div class="lu-nav"><button type="button" class="lu-prev"></button>'
             . '<span class="lu-status" aria-live="polite"></span><button type="button" class="lu-next"></button></div>'
             . '</main></div></div>'
             . '<script type="application/json" id="lu-data">' . $json . '</script>'

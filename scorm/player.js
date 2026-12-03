@@ -206,6 +206,36 @@
         return text.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
     };
 
+    // Same rules as qtype_gapfill: alternatives with |, !…! allows an empty gap, regular expressions unless disabled.
+    var gapMatches = function(q, value, pattern) {
+        var decode = function(text) {
+            var area = document.createElement('textarea');
+            area.innerHTML = text;
+            return area.value;
+        };
+        pattern = decode(pattern);
+        value = decode(value);
+        if (/^!.*!$/.test(pattern) && value === '') {
+            return true;
+        }
+        var flags = q.casesensitive ? 'u' : 'iu';
+        if (q.disableregex) {
+            return pattern.split('|').some(function(part) {
+                return q.casesensitive ? part.trim() === value : part.trim().toLowerCase() === value.toLowerCase();
+            });
+        }
+        try {
+            if (pattern.indexOf('|') > 0) {
+                return new RegExp('(^|[^\\p{L}\\p{N}_])(' + pattern + ')($|[^\\p{L}\\p{N}_])', flags).test(value);
+            }
+            return new RegExp('^(?:' + pattern + ')$', flags).test(value);
+        } catch (e) {
+            return pattern.split('|').some(function(part) {
+                return part.trim().toLowerCase() === value.toLowerCase();
+            });
+        }
+    };
+
     var grade = function(q, box) {
         var feedback = '';
         var fraction = 0;
@@ -252,6 +282,33 @@
                 fraction = match.fraction;
                 feedback = match.feedback;
             }
+        } else if (q.type === 'gapfill') {
+            var given = [];
+            var filled = false;
+            box.querySelectorAll('.lu-gapfield').forEach(function(field) {
+                given.push(field.value.trim());
+                if (field.value.trim() !== '') {
+                    filled = true;
+                }
+            });
+            if (!filled) {
+                return null;
+            }
+            response = given;
+            var used = [];
+            var correct = 0;
+            q.gaps.forEach(function(pattern, index) {
+                var value = given[index] || '';
+                // With "no duplicates" the same answer only counts once.
+                if (q.noduplicates && value !== '' && used.indexOf(value.toLowerCase()) >= 0) {
+                    return;
+                }
+                if (gapMatches(q, value, pattern)) {
+                    correct++;
+                    used.push(value.toLowerCase());
+                }
+            });
+            fraction = q.gaps.length ? correct / q.gaps.length : 0;
         } else if (q.type === 'match') {
             var right = 0;
             response = [];
@@ -277,6 +334,7 @@
         box.querySelectorAll('input, select, button').forEach(function(input) {
             input.disabled = true;
         });
+        box.querySelector('.lu-check').hidden = true;
         var verdict = result.f >= 0.99999 ? str.scormcorrect : (result.f > 0 ? str.scormpartial : str.scormwrong);
         var cls = result.f >= 0.99999 ? 'lu-correct' : (result.f > 0 ? 'lu-partial' : 'lu-wrong');
         var out = box.querySelector('.lu-feedback');
@@ -296,6 +354,10 @@
             box.querySelectorAll('select').forEach(function(select, index) {
                 select.value = result.r[index];
             });
+        } else if (q.type === 'gapfill') {
+            box.querySelectorAll('.lu-gapfield').forEach(function(field, index) {
+                field.value = result.r[index] || '';
+            });
         } else {
             box.querySelector('input').value = result.r;
         }
@@ -307,7 +369,36 @@
         if (!q) {
             return;
         }
-        box.appendChild(element('div', {'class': 'lu-qtext'}, q.text));
+        var text = element('div', {'class': 'lu-qtext'}, q.text);
+        if (q.type === 'gapfill') {
+            text.innerHTML = q.text.replace(/\[\[LUGAP_(\d+)\]\]/g, '<span class="lu-gap" data-gap="$1"></span>');
+            text.querySelectorAll('.lu-gap').forEach(function(span) {
+                var index = parseInt(span.getAttribute('data-gap'), 10);
+                var field;
+                var label = str.scormgap.replace('{$a}', String(index));
+                if (q.display === 'select') {
+                    field = element('select', {'class': 'lu-gapfield', name: 'lu-' + qkey + '-' + index, 'aria-label': label});
+                    field.appendChild(element('option', {value: ''}));
+                    q.options.forEach(function(option) {
+                        var node = element('option', {value: option});
+                        node.textContent = option;
+                        field.appendChild(node);
+                    });
+                } else {
+                    var size = Math.max(4, Math.min(30, (q.gaps[index - 1] || '').split('|')[0].length + 2));
+                    field = element('input', {
+                        type: 'text',
+                        'class': 'lu-gapfield',
+                        name: 'lu-' + qkey + '-' + index,
+                        size: String(size),
+                        autocomplete: 'off',
+                        'aria-label': label
+                    });
+                }
+                span.appendChild(field);
+            });
+        }
+        box.appendChild(text);
         var answers = element('div', {'class': 'lu-answers'});
         var name = 'lu-' + qkey;
         if (q.type === 'truefalse') {
@@ -380,8 +471,19 @@
     var prev = document.querySelector('.lu-prev');
     var next = document.querySelector('.lu-next');
     var status = document.querySelector('.lu-status');
+    var counter = document.querySelector('.lu-counter');
+    var toggle = document.querySelector('.lu-toctoggle');
     prev.textContent = str.scormprevious;
     next.textContent = str.scormnext;
+    toggle.textContent = str.tableofcontents;
+    // On small screens the table of contents opens with a button.
+    var toggleToc = function(open) {
+        document.querySelector('.lu-sidebar').classList.toggle('lu-open', open);
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    toggle.addEventListener('click', function() {
+        toggleToc(toggle.getAttribute('aria-expanded') !== 'true');
+    });
 
     var show = function(key) {
         state.current = key;
@@ -401,40 +503,58 @@
         var page = pageByKey(current);
 
         toc.innerHTML = '';
-        var list = element('ol');
-        pages.forEach(function(entry) {
-            var item = element('li');
-            // The numbers come from the ordered list.
-            var label = entry.title;
+        var list = element('ol', {'class': 'lu-toclist'});
+        pages.forEach(function(entry, index) {
+            var stateclass = 'lu-state-open';
+            var statetext = '';
             if (entry.key === current) {
-                item.className = 'lu-current';
-                item.appendChild(element('span', {'aria-current': 'page'})).textContent = label;
-            } else if (nav.reachable.indexOf(entry.key) >= 0) {
-                var link = element('a', {href: '#' + entry.key});
-                link.textContent = label;
-                link.addEventListener('click', function(event) {
+                stateclass = 'lu-state-current';
+            } else if (nav.skipped.indexOf(entry.key) >= 0) {
+                stateclass = 'lu-state-skipped';
+                statetext = str.scormskipped;
+            } else if (nav.reachable.indexOf(entry.key) < 0) {
+                stateclass = 'lu-state-locked';
+                statetext = str.scormlocked;
+            } else if (isViewed(entry.key)) {
+                stateclass = 'lu-state-done';
+            }
+            var item = element('li', {'class': 'lu-tocitem ' + stateclass});
+            var inner;
+            if (entry.key !== current && nav.reachable.indexOf(entry.key) >= 0) {
+                inner = element('a', {href: '#' + entry.key});
+                inner.addEventListener('click', function(event) {
                     event.preventDefault();
+                    toggleToc(false);
                     show(entry.key);
                 });
-                item.appendChild(link);
             } else {
-                item.className = nav.skipped.indexOf(entry.key) >= 0 ? 'lu-skipped' : 'lu-locked';
-                var span = item.appendChild(element('span'));
-                span.textContent = label + ' (' + (item.className === 'lu-skipped' ? str.scormskipped : str.scormlocked) + ')';
+                inner = element('span', entry.key === current ? {'aria-current': 'page'} : {});
             }
-            if (isViewed(entry.key) && entry.key !== current) {
-                item.className += ' lu-viewed';
+            var number = element('span', {'class': 'lu-tocnumber', 'aria-hidden': 'true'});
+            number.textContent = String(index + 1);
+            var title = element('span', {'class': 'lu-toctitle'});
+            title.textContent = entry.title;
+            inner.appendChild(number);
+            inner.appendChild(title);
+            if (statetext) {
+                var hint = element('span', {'class': 'lu-tochint'});
+                hint.textContent = statetext;
+                inner.appendChild(hint);
             }
+            item.appendChild(inner);
             list.appendChild(item);
         });
-        toc.appendChild(element('h2', {}, '')).textContent = str.tableofcontents;
         toc.appendChild(list);
+        counter.textContent = str.scormpageof.replace('{$a->page}', String(keys.indexOf(current) + 1))
+            .replace('{$a->count}', String(keys.length));
 
         var relevant = keys.filter(function(key) {
             return nav.skipped.indexOf(key) < 0;
         });
         var viewed = relevant.filter(isViewed).length;
-        document.querySelector('.lu-progressbar').style.width = (relevant.length ? viewed * 100 / relevant.length : 0) + '%';
+        var percent = relevant.length ? Math.round(viewed * 100 / relevant.length) : 0;
+        document.querySelector('.lu-progressbar').style.width = percent + '%';
+        document.querySelector('.lu-progress').setAttribute('aria-valuenow', String(percent));
 
         var path = nav.path;
         var index = path.indexOf(current);
