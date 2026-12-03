@@ -53,6 +53,7 @@ $string['ai:imagelicenceinfo'] = 'Pictures created with AI are free of rights (C
 $string['ai:imagepreview'] = 'AI picture: preview';
 $string['ai:imagerequest'] = 'Description of the picture';
 $string['ai:imagerequest_help'] = 'Describe what the picture should show, for example "A friendly owl with glasses sits on a pile of maths books, drawn in a colourful comic style". Do not ask for pictures of real persons and do not ask for text inside the picture.';
+$string['ai:imageunavailableadmin'] = 'Note for administrators: "Create picture with AI" is not offered. Reason: {$a}';
 $string['ai:importselected'] = 'Add selected questions';
 $string['ai:invalidquestions'] = 'The answer of the AI contained no usable questions. Please try again, for example with fewer questions.';
 $string['ai:invalidsvg'] = 'The answer of the AI contained no usable SVG graphic. Please try again, for example with a simpler description.';

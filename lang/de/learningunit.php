@@ -53,6 +53,7 @@ $string['ai:imagelicenceinfo'] = 'Mit KI erzeugte Bilder sind gemeinfrei (CC0). 
 $string['ai:imagepreview'] = 'KI-Bild: Vorschau';
 $string['ai:imagerequest'] = 'Beschreibung des Bildes';
 $string['ai:imagerequest_help'] = 'Beschreiben Sie, was das Bild zeigen soll, zum Beispiel „Eine freundliche Eule mit Brille sitzt auf einem Stapel Mathebücher, bunter Comic-Stil“. Verlangen Sie keine Bilder realer Personen und keinen Text im Bild.';
+$string['ai:imageunavailableadmin'] = 'Hinweis für Administratoren: „Bild mit KI erzeugen“ wird nicht angeboten. Grund: {$a}';
 $string['ai:importselected'] = 'Ausgewählte Fragen übernehmen';
 $string['ai:invalidquestions'] = 'Die Antwort der KI enthielt keine verwendbaren Fragen. Bitte versuchen Sie es erneut, zum Beispiel mit weniger Fragen.';
 $string['ai:invalidsvg'] = 'Die Antwort der KI enthielt keine verwendbare SVG-Grafik. Bitte versuchen Sie es erneut, zum Beispiel mit einer einfacheren Beschreibung.';

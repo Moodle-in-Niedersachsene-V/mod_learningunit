@@ -217,6 +217,13 @@ if ($type === block_types::IMAGE) {
     if ($aibuttons !== '') {
         echo html_writer::div($aibuttons, 'd-flex flex-wrap gap-3');
     }
+    // Site administrators see why the button for AI pictures is missing.
+    if (ai_assistant::is_installed() && has_capability('moodle/site:config', context_system::instance())) {
+        $reason = ai_assistant::unavailable_message($context, true);
+        if ($reason !== null) {
+            echo html_writer::div(get_string('ai:imageunavailableadmin', 'mod_learningunit', $reason), 'small text-muted mb-3');
+        }
+    }
     $form->display();
     echo $OUTPUT->footer();
     exit;
