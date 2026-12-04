@@ -198,8 +198,12 @@ if ($mode === 'questions') {
                 redirect($editurl);
             }
             try {
-                $added = ai_assistant::import_questions($manager, $context, $course, $pageid, $selected);
+                $broken = 0;
+                $added = ai_assistant::import_questions($manager, $context, $course, $pageid, $selected, $broken);
                 ai_assistant::clear_draft($cm->id, 'questions');
+                if ($broken) {
+                    \core\notification::warning(get_string('ai:stackbroken', 'mod_learningunit', $broken));
+                }
                 redirect(
                     $editurl,
                     get_string('ai:questionsadded', 'mod_learningunit', $added),

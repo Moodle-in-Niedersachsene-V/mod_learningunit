@@ -4,7 +4,7 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance runs through the Moodle AI subsystem
 (companion plugin `aiplacement_aiauthoring`). The unit works completely without AI.
 
-## Status: build 2026112222 (release 0.12.2, alpha) – stage 2 (AI assistance)
+## Status: build 2026112224 (release 0.13.1, alpha) – stage 2 (AI assistance)
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)
@@ -79,8 +79,11 @@ respected. Before the first request the teacher accepts the AI usage policy of t
 - **Draft with AI** (text and note blocks): writes a new text or revises the text of the block. Options:
   length, target group, use the texts of the page as material. The draft is put into the editor and only
   saved with the block. The answer is cleaned to a few HTML tags without attributes.
-- **Questions with AI** (per page, editor overview): multiple choice, true/false, short answer and – if
-  installed – gap fill (`qtype_gapfill`). The AI answers in JSON; every question is checked and shown for
+- **Questions with AI** (per page, editor overview): core types multiple choice, true/false, short answer,
+  numerical, matching, ordering, select missing words (`gapselect`), drag and drop into text (`ddwtos`) and – if
+  installed – STACK (`qtype_stack`, one algebraic answer, checked by STACK on import), all-or-nothing multiple choice (`qtype_multichoiceset`), MTF (`qtype_mtf`), Kprim
+  (`qtype_matrix`), drag-and-drop matching (`qtype_ddmatch`) and gap fill (`qtype_gapfill`). Types that need manual
+  grading or their own syntax (free text, Formulas, CodeRunner, …) are not offered. The AI answers in JSON; every question is checked and shown for
   review. Selected questions are imported as Moodle XML into the category "AI questions" of the unit's
   question bank and added to the page as question blocks.
 - **Graphic with AI (SVG)** (image block, needs only *Generate text*, so it works with Claude): the AI writes

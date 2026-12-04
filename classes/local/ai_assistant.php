@@ -52,8 +52,8 @@ final class ai_assistant {
     /** @var int Seconds a draft is kept in the session. */
     private const DRAFT_LIFETIME = 3600;
 
-    /** @var string[] Question types the AI may create (gapfill only if installed). */
-    public const QUESTION_TYPES = ['multichoice', 'truefalse', 'shortanswer', 'gapfill'];
+    /** @var string[] Question types the AI may create (add-on types only if installed). */
+    public const QUESTION_TYPES = ai_question_types::TYPES;
 
     /** @var string Licence of AI pictures: public domain (CC0). */
     public const IMAGE_LICENSE = 'public';
@@ -301,26 +301,15 @@ final class ai_assistant {
         string $material,
     ): string {
         $count = max(1, min(self::MAX_QUESTIONS, $count));
-        $formats = [
-            'multichoice' => '{"type": "multichoice", "name": "short title", "text": "question", '
-                . '"answers": [{"text": "answer", "correct": true, "feedback": "why"}], "hint": "hint", "feedback": "explanation"}'
-                . ' – 3 to 5 answers, at least one correct',
-            'truefalse' => '{"type": "truefalse", "name": "short title", "text": "statement", "correct": true, '
-                . '"feedback": "explanation"}',
-            'shortanswer' => '{"type": "shortanswer", "name": "short title", "text": "question", '
-                . '"answers": ["accepted answer", "accepted variant"], "hint": "hint", "feedback": "explanation"}'
-                . ' – the answer must be one or two words',
-            'gapfill' => '{"type": "gapfill", "name": "short title", "text": "A sentence with [gap] words in [square] brackets", '
-                . '"hint": "hint", "feedback": "explanation"} – one to four gaps, each gap one word or number',
-        ];
         $lines = [
             'You create practice questions for a page of a learning unit in the learning platform Moodle.',
             'Write in ' . self::language_name() . '. Questions must be factually correct and fit the target group.',
             'Create exactly ' . $count . ' questions. Use only these question types, mixed if more than one is allowed:',
         ];
         foreach ($types as $type) {
-            if (isset($formats[$type])) {
-                $lines[] = '- ' . $formats[$type];
+            $format = ai_question_types::prompt_format($type);
+            if ($format !== null) {
+                $lines[] = '- ' . $format;
             }
         }
         $lines[] = 'Return only JSON of the form {"questions": [ ... ]} with plain text values (no HTML, no markdown), '
@@ -485,21 +474,6 @@ final class ai_assistant {
     }
 
     /**
-     * Plain text value from the answer of the AI.
-     *
-     * @param mixed $value The value.
-     * @param int $maxlength Maximum length.
-     * @return string
-     */
-    private static function plain($value, int $maxlength): string {
-        if (!is_scalar($value)) {
-            return '';
-        }
-        $value = trim(preg_replace('~\s+~u', ' ', strip_tags((string) $value)));
-        return \core_text::substr($value, 0, $maxlength);
-    }
-
-    /**
      * Check one question; null if it cannot be used.
      *
      * @param array $item The question from the answer of the AI.
@@ -508,74 +482,22 @@ final class ai_assistant {
      */
     private static function normalise_question(array $item, array $types): ?array {
         $type = (string) ($item['type'] ?? '');
-        $text = self::plain($item['text'] ?? '', 2000);
+        $text = ai_question_types::plain($item['text'] ?? '', 2000);
         if (!in_array($type, $types, true) || $text === '') {
             return null;
         }
-        $name = self::plain($item['name'] ?? '', 100);
+        $name = ai_question_types::plain($item['name'] ?? '', 100);
         if ($name === '') {
-            // The name must not give away the answers of a gap fill question.
+            // The name must not give away the answers of a gap question.
             $name = \core_text::substr(preg_replace('~\[[^\[\]]*\]~u', '…', $text), 0, 60);
         }
-        $question = [
+        return ai_question_types::normalise($item, [
             'type' => $type,
             'name' => $name,
             'text' => $text,
-            'hint' => self::plain($item['hint'] ?? '', 500),
-            'feedback' => self::plain($item['feedback'] ?? '', 1000),
-        ];
-        switch ($type) {
-            case 'truefalse':
-                if (!is_bool($item['correct'] ?? null)) {
-                    return null;
-                }
-                $question['correct'] = $item['correct'];
-                return $question;
-            case 'multichoice':
-                $answers = [];
-                foreach ((array) ($item['answers'] ?? []) as $answer) {
-                    $answertext = is_array($answer) ? self::plain($answer['text'] ?? '', 500) : '';
-                    if ($answertext !== '') {
-                        $answers[] = [
-                            'text' => $answertext,
-                            'correct' => !empty($answer['correct']),
-                            'feedback' => self::plain($answer['feedback'] ?? '', 500),
-                        ];
-                    }
-                }
-                $correct = count(array_filter($answers, fn(array $answer): bool => $answer['correct']));
-                if (count($answers) < 2 || count($answers) > 6 || $correct < 1 || $correct === count($answers)) {
-                    return null;
-                }
-                $question['answers'] = $answers;
-                return $question;
-            case 'shortanswer':
-                $answers = [];
-                foreach ((array) ($item['answers'] ?? []) as $answer) {
-                    $answertext = self::plain(is_array($answer) ? ($answer['text'] ?? '') : $answer, 100);
-                    // An asterisk is a wildcard in short answer questions.
-                    $answertext = str_replace('*', '', $answertext);
-                    if ($answertext !== '' && !in_array($answertext, $answers, true)) {
-                        $answers[] = $answertext;
-                    }
-                }
-                if (!$answers || count($answers) > 5) {
-                    return null;
-                }
-                $question['answers'] = $answers;
-                return $question;
-            case 'gapfill':
-                if (!preg_match_all('~\[([^\[\]]+)\]~u', $text, $matches) || count($matches[1]) > 6) {
-                    return null;
-                }
-                // Brackets must be balanced, otherwise the gaps are ambiguous.
-                if (substr_count($text, '[') !== count($matches[1]) || substr_count($text, ']') !== count($matches[1])) {
-                    return null;
-                }
-                $question['answers'] = array_map('trim', $matches[1]);
-                return $question;
-        }
-        return null;
+            'hint' => ai_question_types::plain($item['hint'] ?? '', 500),
+            'feedback' => ai_question_types::plain($item['feedback'] ?? '', 1000),
+        ]);
     }
 
     /**
@@ -588,23 +510,11 @@ final class ai_assistant {
         $type = get_string('pluginname', 'qtype_' . $question['type']);
         $html = \html_writer::tag('div', \html_writer::tag('strong', s($question['name'])) . ' · ' . s($type), ['class' => 'mb-1']);
         $text = s($question['text']);
-        if ($question['type'] === 'gapfill') {
+        if (ai_question_types::has_gaps($question['type'])) {
             $text = preg_replace('~\[([^\[\]]+)\]~u', '<mark>[$1]</mark>', $text);
         }
         $html .= \html_writer::tag('p', $text);
-        $items = [];
-        if ($question['type'] === 'truefalse') {
-            $correct = get_string($question['correct'] ? 'true' : 'false', 'qtype_truefalse');
-            $items[] = get_string('ai:correctanswer', 'mod_learningunit', $correct);
-        } else if ($question['type'] === 'multichoice') {
-            foreach ($question['answers'] as $answer) {
-                $mark = $answer['correct'] ? '✔ ' : '✘ ';
-                $feedback = $answer['feedback'] !== '' ? ' – ' . \html_writer::tag('em', s($answer['feedback'])) : '';
-                $items[] = $mark . s($answer['text']) . $feedback;
-            }
-        } else if ($question['type'] === 'shortanswer') {
-            $items[] = get_string('ai:acceptedanswers', 'mod_learningunit', s(implode(' | ', $question['answers'])));
-        }
+        $items = ai_question_types::preview_items($question);
         if ($items) {
             $html .= \html_writer::alist($items);
         }
@@ -645,29 +555,6 @@ final class ai_assistant {
     }
 
     /**
-     * Escape a value for XML.
-     *
-     * @param string $value The value.
-     * @return string
-     */
-    private static function x(string $value): string {
-        return htmlspecialchars($value, ENT_QUOTES | ENT_XML1, 'UTF-8');
-    }
-
-    /**
-     * Text element with HTML content; the plain text is escaped as HTML first.
-     *
-     * @param string $tag Element name.
-     * @param string $plain Plain text.
-     * @param bool $paragraph Whether to wrap the text in a paragraph.
-     * @return string
-     */
-    private static function html_element(string $tag, string $plain, bool $paragraph = true): string {
-        $html = $plain === '' ? '' : ($paragraph ? '<p>' . s($plain) . '</p>' : s($plain));
-        return "    <$tag format=\"html\"><text>" . self::x($html) . "</text></$tag>\n";
-    }
-
-    /**
      * Moodle XML of one question.
      *
      * @param array $question A question from parse_questions().
@@ -675,66 +562,21 @@ final class ai_assistant {
      */
     private static function question_xml(array $question): string {
         $type = $question['type'];
+        $x = [ai_question_types::class, 'x'];
         $xml = "  <question type=\"$type\">\n";
-        $xml .= '    <name><text>' . self::x($question['name']) . "</text></name>\n";
-        $xml .= self::html_element('questiontext', $question['text']);
-        $xml .= self::html_element('generalfeedback', $question['feedback']);
+        $xml .= '    <name><text>' . $x($question['name']) . "</text></name>\n";
+        $xml .= '    <questiontext format="html"><text>' . $x(ai_question_types::question_html($question))
+            . "</text></questiontext>\n";
+        $xml .= ai_question_types::html_text('generalfeedback', $question['feedback']);
         $xml .= "    <defaultgrade>1</defaultgrade>\n    <penalty>0.3333333</penalty>\n    <hidden>0</hidden>\n";
-
-        switch ($type) {
-            case 'truefalse':
-                foreach (['true', 'false'] as $value) {
-                    $fraction = ($value === 'true') === $question['correct'] ? 100 : 0;
-                    $xml .= "    <answer fraction=\"$fraction\" format=\"moodle_auto_format\"><text>$value</text>"
-                        . "<feedback format=\"html\"><text></text></feedback></answer>\n";
-                }
-                break;
-            case 'multichoice':
-                $correct = array_filter($question['answers'], fn(array $answer): bool => $answer['correct']);
-                $single = count($correct) === 1;
-                $wrongcount = count($question['answers']) - count($correct);
-                $xml .= '    <single>' . ($single ? 'true' : 'false') . "</single>\n";
-                $xml .= "    <shuffleanswers>true</shuffleanswers>\n    <answernumbering>abc</answernumbering>\n";
-                $xml .= "    <showstandardinstruction>0</showstandardinstruction>\n";
-                foreach ($question['answers'] as $answer) {
-                    if ($answer['correct']) {
-                        $fraction = $single ? 100 : round(100 / count($correct), 5);
-                    } else {
-                        $fraction = $single ? 0 : -round(100 / $wrongcount, 5);
-                    }
-                    $xml .= "    <answer fraction=\"$fraction\" format=\"html\">\n";
-                    $xml .= '      <text>' . self::x(s($answer['text'])) . "</text>\n";
-                    $xml .= '      <feedback format="html"><text>' . self::x(s($answer['feedback'])) . "</text></feedback>\n";
-                    $xml .= "    </answer>\n";
-                }
-                break;
-            case 'shortanswer':
-                $xml .= "    <usecase>0</usecase>\n";
-                foreach ($question['answers'] as $answer) {
-                    $xml .= '    <answer fraction="100" format="moodle_auto_format"><text>' . self::x($answer) . '</text>'
-                        . "<feedback format=\"html\"><text></text></feedback></answer>\n";
-                }
-                break;
-            case 'gapfill':
-                $xml .= "    <answerdisplay>gapfill</answerdisplay>\n    <delimitchars>[]</delimitchars>\n";
-                $xml .= "    <casesensitive>0</casesensitive>\n    <noduplicates>0</noduplicates>\n";
-                // Gaps are literal words; regular expressions stay off.
-                $xml .= "    <disableregex>1</disableregex>\n    <fixedgapsize>0</fixedgapsize>\n";
-                $xml .= "    <optionsaftertext>0</optionsaftertext>\n    <letterhints>0</letterhints>\n";
-                $xml .= "    <singleuse>0</singleuse>\n";
-                foreach ($question['answers'] as $answer) {
-                    $xml .= '    <answer fraction="100" format="moodle_auto_format"><text>' . self::x($answer) . '</text>'
-                        . "<feedback format=\"moodle_auto_format\"><text></text></feedback></answer>\n";
-                }
-                break;
-        }
-        if ($type !== 'truefalse') {
+        $xml .= ai_question_types::xml_body($question);
+        if (ai_question_types::uses_feedback_and_hints($type)) {
             foreach (['correctfeedback', 'partiallycorrectfeedback', 'incorrectfeedback'] as $tag) {
                 $xml .= "    <$tag format=\"html\"><text></text></$tag>\n";
             }
             // Interactive behaviour: one try more than hints.
             $hint = $question['hint'] !== '' ? $question['hint'] : get_string('ai:defaulthint', 'mod_learningunit');
-            $xml .= '    <hint format="html"><text>' . self::x('<p>' . s($hint) . '</p>') . "</text></hint>\n";
+            $xml .= '    <hint format="html"><text>' . $x('<p>' . s($hint) . '</p>') . "</text></hint>\n";
         }
         return $xml . "  </question>\n";
     }
@@ -747,6 +589,7 @@ final class ai_assistant {
      * @param \stdClass $course The course.
      * @param int $pageid The page that gets the question blocks.
      * @param array[] $questions Checked questions.
+     * @param int|null $broken Set to the number of questions that STACK marked as broken; they get no block.
      * @return int Number of question blocks added.
      */
     public static function import_questions(
@@ -755,6 +598,7 @@ final class ai_assistant {
         \stdClass $course,
         int $pageid,
         array $questions,
+        ?int &$broken = null,
     ): int {
         global $DB;
         $manager->get_page($pageid);
@@ -764,9 +608,17 @@ final class ai_assistant {
         $category = self::get_question_category($context);
         $questionids = question_transfer::import_xml(self::questions_to_xml($questions), $category, $course);
         $added = 0;
+        $broken = 0;
+        $dbman = $DB->get_manager();
+        $stacktable = $dbman->table_exists('qtype_stack_options');
         foreach ($questionids as $questionid) {
             $entryid = (int) $DB->get_field('question_versions', 'questionbankentryid', ['questionid' => $questionid]);
             if (!$entryid) {
+                continue;
+            }
+            // STACK checks the question on import and marks it as broken if Maxima or the structure is wrong.
+            if ($stacktable && $DB->record_exists('qtype_stack_options', ['questionid' => $questionid, 'isbroken' => 1])) {
+                $broken++;
                 continue;
             }
             $blockid = $manager->add_block($pageid, block_types::QUESTION);

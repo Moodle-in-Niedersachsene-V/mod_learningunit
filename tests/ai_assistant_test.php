@@ -188,6 +188,93 @@ final class ai_assistant_test extends \advanced_testcase {
     }
 
     /**
+     * Questions of the core types numerical, match, ordering, gapselect and ddwtos are checked and imported.
+     */
+    public function test_import_more_core_types(): void {
+        $pageid = $this->manager->add_page('More types');
+        $types = ['numerical', 'match', 'ordering', 'gapselect', 'ddwtos'];
+        $raw = json_encode(['questions' => [
+            ['type' => 'numerical', 'name' => 'Sum', 'text' => 'What is 2,5 + 1?', 'answer' => '3,5', 'tolerance' => 0],
+            ['type' => 'match', 'name' => 'Capitals', 'text' => 'Match the capitals.',
+                'pairs' => [['left' => 'Berlin', 'right' => 'Germany'], ['left' => 'Paris', 'right' => 'France & co']],
+                'distractors' => ['Spain']],
+            ['type' => 'ordering', 'name' => 'Butterfly', 'text' => 'Order the stages.',
+                'items' => ['Egg', 'Caterpillar', 'Pupa', 'Butterfly']],
+            ['type' => 'gapselect', 'name' => 'Sun', 'text' => 'The [sun] is a [star].', 'distractors' => ['planet']],
+            ['type' => 'ddwtos', 'name' => 'Water', 'text' => 'Water boils at [100] degrees, [100] exactly.',
+                'distractors' => ['50']],
+            ['type' => 'numerical', 'name' => 'Broken', 'text' => 'No number', 'answer' => 'many'],
+        ]]);
+        $questions = ai_assistant::parse_questions($raw, $types);
+        $this->assertSame($types, array_column($questions, 'type'));
+        $this->assertSame(3.5, $questions[0]['answer']);
+
+        $xml = ai_assistant::questions_to_xml($questions);
+        $this->assertStringContainsString('The [[1]] is a [[2]].', $xml);
+        $this->assertStringContainsString('<dragbox><text>100</text><group>1</group><infinite/></dragbox>', $xml);
+
+        $added = ai_assistant::import_questions($this->manager, $this->context, $this->course, $pageid, $questions);
+        $this->assertSame(5, $added);
+
+        global $DB;
+        $category = ai_assistant::get_question_category($this->context);
+        $sql = "SELECT q.qtype
+                  FROM {question} q
+                  JOIN {question_versions} qv ON qv.questionid = q.id
+                  JOIN {question_bank_entries} qbe ON qbe.id = qv.questionbankentryid
+                 WHERE qbe.questioncategoryid = :categoryid
+              ORDER BY q.id";
+        $this->assertSame($types, array_values($DB->get_fieldset_sql($sql, ['categoryid' => $category->id])));
+    }
+
+    /**
+     * Statements for MTF and Kprim are checked; Kprim needs exactly four.
+     */
+    public function test_parse_statement_types(): void {
+        $statements = fn(int $count): array => array_map(
+            fn(int $i): array => ['text' => 'Statement ' . $i, 'correct' => $i % 2 === 0],
+            range(1, $count)
+        );
+        $raw = json_encode(['questions' => [
+            ['type' => 'mtf', 'text' => 'True or false?', 'statements' => $statements(3)],
+            ['type' => 'matrix', 'text' => 'Kprim', 'statements' => $statements(4)],
+            ['type' => 'matrix', 'text' => 'Kprim with three', 'statements' => $statements(3)],
+            ['type' => 'multichoiceset', 'text' => 'Mammals?', 'answers' => [
+                ['text' => 'Whale', 'correct' => true], ['text' => 'Dog', 'correct' => true],
+                ['text' => 'Shark', 'correct' => false]]],
+        ]]);
+        $questions = ai_assistant::parse_questions($raw, ['mtf', 'matrix', 'multichoiceset']);
+        $this->assertSame(['mtf', 'matrix', 'multichoiceset'], array_column($questions, 'type'));
+
+        $xml = ai_assistant::questions_to_xml($questions);
+        $this->assertStringContainsString('<weight rownumber="2" columnnumber="1"><value>1.000</value></weight>', $xml);
+        $this->assertStringContainsString('<grademethod>kprime</grademethod>', $xml);
+        $this->assertSame(4, substr_count($xml, '<weights-of-row>'));
+    }
+
+    /**
+     * STACK questions need a model answer ta1 and no forbidden Maxima; the text gets input and validation.
+     */
+    public function test_parse_stack(): void {
+        $raw = json_encode(['questions' => [
+            ['type' => 'stack', 'name' => 'Square', 'text' => 'Expand \\((x+{@a@})^2\\). What do you get?',
+                'variables' => 'a:rand(5)+2; ta1:expand((x+a)^2);'],
+            ['type' => 'stack', 'text' => 'Evil {@system("ls")@}', 'variables' => 'ta1:1;'],
+            ['type' => 'stack', 'text' => 'No model answer', 'variables' => 'a:2;'],
+            ['type' => 'stack', 'text' => 'Lisp', 'variables' => ':lisp (quit); ta1:1;'],
+            ['type' => 'stack', 'text' => 'Own input [[input:ans2]]', 'variables' => 'ta1:1;'],
+        ]]);
+        $questions = ai_assistant::parse_questions($raw, ['stack']);
+        $this->assertCount(1, $questions);
+        $this->assertSame('a:rand(5)+2; ta1:expand((x+a)^2);', $questions[0]['variables']);
+
+        $xml = ai_assistant::questions_to_xml($questions);
+        $this->assertStringContainsString('[[input:ans1]] [[validation:ans1]]', $xml);
+        $this->assertStringContainsString('<text>[[feedback:prt1]]</text></specificfeedback>', $xml);
+        $this->assertStringContainsString('<answertest>AlgEquiv</answertest>', $xml);
+    }
+
+    /**
      * The label of an AI picture belongs to the picture and disappears when it is replaced.
      */
     public function test_ai_label_belongs_to_picture(): void {
