@@ -238,7 +238,8 @@ final class worksheet {
             . '    <questiontext format="html"><text>' . $x($clozetext) . "</text></questiontext>\n"
             . "    <generalfeedback format=\"html\"><text></text></generalfeedback>\n"
             . "    <penalty>0.3333333</penalty>\n    <hidden>0</hidden>\n"
-            . '    <hint format="html"><text>' . $x($hint) . "</text></hint>\n"
+            // Number of correct fields is shown, wrong fields are cleared for the next try.
+            . '    <hint format="html"><text>' . $x($hint) . "</text><shownumcorrect/><clearwrong/></hint>\n"
             . "  </question>\n</quiz>\n";
     }
 
@@ -293,7 +294,9 @@ final class worksheet {
         }
         $references = new question_blocks($context);
         $oldquestionid = $references->get_questionid($blockid);
-        $unchanged = $oldquestionid && $block->content === $html;
+        // Questions from older versions without "clear wrong fields" in the hint are created again.
+        $unchanged = $oldquestionid && $block->content === $html
+            && $DB->record_exists('question_hints', ['questionid' => $oldquestionid, 'clearwrong' => 1]);
         $manager->update_block($blockid, $html, FORMAT_HTML);
         if ($unchanged) {
             return;

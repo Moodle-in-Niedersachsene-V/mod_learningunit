@@ -88,6 +88,9 @@ final class worksheet_test extends \advanced_testcase {
         $question = $DB->get_record('question', ['id' => $questionid], '*', MUST_EXIST);
         $this->assertSame('multianswer', $question->qtype);
         $this->assertSame(4, $DB->count_records('question', ['parent' => $questionid]));
+        $hint = $DB->get_record('question_hints', ['questionid' => $questionid], '*', MUST_EXIST);
+        $this->assertEquals(1, $hint->shownumcorrect);
+        $this->assertEquals(1, $hint->clearwrong);
         $this->assertSame(self::TEXT, $manager->get_block($blockid)->content);
         $this->assertArrayHasKey($blockid, $manager->get_question_blocks($pageid));
         $this->assertSame(

@@ -576,7 +576,9 @@ final class ai_assistant {
             }
             // Interactive behaviour: one try more than hints.
             $hint = $question['hint'] !== '' ? $question['hint'] : get_string('ai:defaulthint', 'mod_learningunit');
-            $xml .= '    <hint format="html"><text>' . $x('<p>' . s($hint) . '</p>') . "</text></hint>\n";
+            // Questions with several parts show the number of correct parts and clear the wrong ones.
+            $xml .= '    <hint format="html"><text>' . $x('<p>' . s($hint) . '</p>') . '</text>'
+                . "<shownumcorrect/><clearwrong/></hint>\n";
         }
         return $xml . "  </question>\n";
     }
