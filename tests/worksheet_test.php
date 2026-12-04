@@ -164,8 +164,15 @@ final class worksheet_test extends \advanced_testcase {
 
         $attempt = $attemptmanager->get_attempt((int) $student->id);
         $uniqueid = $attempt->uniqueid;
-        $attemptmanager->load_usage($attempt);
+        $quba = $attemptmanager->load_usage($attempt);
         $this->assertEquals($uniqueid, $attempt->uniqueid);
+
+        // The learner now gets the changed worksheet in a new slot.
+        $newquestionid = (new question_blocks($context))->get_questionid($blockid);
+        $slots = $attemptmanager->ensure_slots($attempt, $quba, $manager->get_question_blocks($pageid));
+        $this->assertSame(2, $slots[$blockid]);
+        $this->assertEquals($newquestionid, $quba->get_question($slots[$blockid])->id);
+        $this->assertStringContainsString('Water boils', $quba->get_question($slots[$blockid])->questiontext);
     }
 
     /**

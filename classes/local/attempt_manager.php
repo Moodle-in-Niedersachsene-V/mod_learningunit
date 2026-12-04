@@ -137,11 +137,15 @@ final class attempt_manager {
 
         foreach ($blocks as $block) {
             $blockid = (int) $block->id;
-            if (isset($layout[$blockid])) {
+            $questionid = $questionblocks->get_questionid($blockid);
+            // Keep the slot while the block shows the same question. If the teacher chose another
+            // question or changed a worksheet, the block gets a new slot with the new question.
+            $samequestion = isset($layout[$blockid])
+                && (!$questionid || (int) $quba->get_question($layout[$blockid], false)->id === (int) $questionid);
+            if ($samequestion) {
                 $slots[$blockid] = $layout[$blockid];
                 continue;
             }
-            $questionid = $questionblocks->get_questionid($blockid);
             if (!$questionid) {
                 continue;
             }
