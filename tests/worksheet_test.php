@@ -16,6 +16,7 @@
 
 namespace mod_learningunit;
 
+use mod_learningunit\local\attempt_manager;
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
 use mod_learningunit\local\package;
@@ -131,5 +132,72 @@ final class worksheet_test extends \advanced_testcase {
         $this->assertSame(block_types::WORKSHEET, $blocks[0]->type);
         $this->assertSame(self::TEXT, $blocks[0]->content);
         $this->assertNotNull((new question_blocks($targetcontext))->get_questionid((int) $blocks[0]->id));
+    }
+
+    /**
+     * A question used in an attempt is only hidden when the worksheet changes, and the attempt can still be loaded.
+     */
+    public function test_used_question_is_hidden_not_deleted(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/mod/learningunit/lib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $unit = $this->getDataGenerator()->create_module('learningunit', ['course' => $course->id]);
+        $context = \context_module::instance($unit->cmid);
+        $manager = new content_manager($unit, $context);
+        $pageid = $manager->add_page('Worksheet');
+        $blockid = $manager->add_block($pageid, block_types::WORKSHEET);
+        worksheet::save($manager, $context, $course, $blockid, self::TEXT, 'Worksheet: test');
+        $oldquestionid = (new question_blocks($context))->get_questionid($blockid);
+
+        $attemptmanager = new attempt_manager($unit, $context);
+        $attempt = $attemptmanager->get_or_create_attempt((int) $student->id);
+        $quba = $attemptmanager->load_usage($attempt);
+        $attemptmanager->ensure_slots($attempt, $quba, $manager->get_question_blocks($pageid));
+        $this->assertTrue(mod_learningunit_questions_in_use([$oldquestionid]));
+
+        worksheet::save($manager, $context, $course, $blockid, '<p>Water boils at [[#100]] °C.</p>', 'Worksheet: test');
+        $this->assertTrue($DB->record_exists('question', ['id' => $oldquestionid]));
+        $this->assertSame('hidden', $DB->get_field('question_versions', 'status', ['questionid' => $oldquestionid]));
+
+        $attempt = $attemptmanager->get_attempt((int) $student->id);
+        $uniqueid = $attempt->uniqueid;
+        $attemptmanager->load_usage($attempt);
+        $this->assertEquals($uniqueid, $attempt->uniqueid);
+    }
+
+    /**
+     * An attempt whose question was deleted by an older version is started again instead of failing.
+     */
+    public function test_attempt_with_deleted_question_is_restarted(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $unit = $this->getDataGenerator()->create_module('learningunit', ['course' => $course->id]);
+        $context = \context_module::instance($unit->cmid);
+        $manager = new content_manager($unit, $context);
+        $pageid = $manager->add_page('Worksheet');
+        $blockid = $manager->add_block($pageid, block_types::WORKSHEET);
+        worksheet::save($manager, $context, $course, $blockid, self::TEXT, 'Worksheet: test');
+
+        $attemptmanager = new attempt_manager($unit, $context);
+        $attempt = $attemptmanager->get_or_create_attempt((int) $student->id);
+        $quba = $attemptmanager->load_usage($attempt);
+        $attemptmanager->ensure_slots($attempt, $quba, $manager->get_question_blocks($pageid));
+        $olduniqueid = $attempt->uniqueid;
+
+        // Simulate the old behaviour: the used question is removed from the database.
+        $questionid = (new question_blocks($context))->get_questionid($blockid);
+        $DB->delete_records('question', ['parent' => $questionid]);
+        $DB->delete_records('question', ['id' => $questionid]);
+
+        $attempt = $attemptmanager->get_attempt((int) $student->id);
+        $quba = $attemptmanager->load_usage($attempt);
+        $this->assertNotEquals($olduniqueid, $attempt->uniqueid);
+        $this->assertSame(0, $quba->question_count());
     }
 }

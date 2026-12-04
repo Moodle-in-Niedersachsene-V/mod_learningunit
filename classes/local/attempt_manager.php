@@ -97,10 +97,24 @@ final class attempt_manager {
     /**
      * Load the question usage of an attempt.
      *
-     * @param \stdClass $attempt The attempt.
+     * Older versions could delete a question that an attempt still used (for example
+     * the previous question of an edited worksheet). Such a usage cannot be loaded any
+     * more, so the attempt is started again; $attempt is replaced by the new attempt.
+     *
+     * @param \stdClass $attempt The attempt; replaced if it had to be started again.
      * @return \question_usage_by_activity
      */
-    public function load_usage(\stdClass $attempt): \question_usage_by_activity {
+    public function load_usage(\stdClass &$attempt): \question_usage_by_activity {
+        global $DB;
+        $sql = 'SELECT 1
+                  FROM {question_attempts} qa
+             LEFT JOIN {question} q ON q.id = qa.questionid
+                 WHERE qa.questionusageid = :usageid AND q.id IS NULL';
+        if ($DB->record_exists_sql($sql, ['usageid' => $attempt->uniqueid])) {
+            $userid = (int) $attempt->userid;
+            $this->delete_attempt($userid);
+            $attempt = $this->get_or_create_attempt($userid);
+        }
         return \question_engine::load_questions_usage_by_activity($attempt->uniqueid);
     }
 

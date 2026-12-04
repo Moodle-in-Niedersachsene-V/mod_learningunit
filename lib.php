@@ -458,3 +458,20 @@ function learningunit_question_pluginfile(
     }
     send_stored_file($file, 0, 0, $forcedownload, $options);
 }
+
+/**
+ * Whether questions are used in attempts of learning units.
+ *
+ * Moodle asks this before it deletes a question; a used question is only hidden.
+ *
+ * @param int[] $questionids Question ids.
+ * @return bool
+ */
+function mod_learningunit_questions_in_use(array $questionids): bool {
+    global $CFG;
+    require_once($CFG->dirroot . '/question/engine/lib.php');
+    return question_engine::questions_in_use(
+        $questionids,
+        new qubaid_join('{learningunit_attempt} la', 'la.uniqueid')
+    );
+}
