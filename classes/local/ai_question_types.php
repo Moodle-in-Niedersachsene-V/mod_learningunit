@@ -40,10 +40,6 @@ final class ai_question_types {
     /** @var string[] Types without hints and combined feedback in their XML import. */
     private const SIMPLE_TYPES = ['truefalse', 'mtf', 'matrix'];
 
-    /** @var string Maxima that STACK questions written by the AI must not contain (STACK checks again on import). */
-    private const MAXIMA_FORBIDDEN = '~(\?|:lisp|\b(system|load|batch\w*|writefile|open[arw]\w*|with_stdout|save|stringout|'
-        . 'compile\w*|translate\w*|kill|remvalue|declare|run_testsuite|setup_\w+)\b)~i';
-
     /** @var string Common fields of every question in the prompt. */
     private const COMMON = '"name": "short title", "text": "question", "hint": "hint", "feedback": "explanation"';
 
@@ -71,11 +67,7 @@ final class ai_question_types {
                 . ' – the answer must be one or two words',
             'numerical' => '{"type": "numerical", ' . $common . ', "answer": 42.5, "tolerance": 0.5}'
                 . ' – the answer is one number; name the unit in the question text',
-            'stack' => '{"type": "stack", "name": "short title", "text": "question in plain text, values of variables as '
-                . '{@a@}, formulas as \\\\(LaTeX\\\\)", "variables": "Maxima question variables that define the model answer '
-                . 'ta1, for example a:rand(5)+2; ta1:expand((x+a)^2);", "hint": "hint", "feedback": "worked solution"}'
-                . ' – STACK: one algebraic answer that is compared with ta1 by algebraic equivalence; use only standard '
-                . 'Maxima functions and do not write input or feedback tags',
+            'stack' => ai_stack::prompt_format(),
             'match' => '{"type": "match", ' . $common . ', "pairs": [{"left": "term", "right": "matching term"}], '
                 . '"distractors": ["wrong right side"]} – 3 to 6 pairs, all right sides different, 0 to 2 distractors',
             'ddmatch' => '{"type": "ddmatch", ' . $common . ', "pairs": [{"left": "term", "right": "matching term"}]}'
@@ -206,19 +198,7 @@ final class ai_question_types {
                 return $question;
 
             case 'stack':
-                $variables = trim((string) (is_scalar($item['variables'] ?? null) ? $item['variables'] : ''));
-                // Maxima in the text is only inside {@...@} and {#...#}.
-                preg_match_all('~\{[@#](.*?)[@#]\}~s', $question['text'], $castext);
-                $maxima = $variables . ' ' . implode(' ', $castext[1]);
-                $valid = $variables !== '' && \core_text::strlen($variables) <= 2000
-                    && preg_match('~(^|[;\s])ta1\s*:~', $variables)
-                    && !preg_match(self::MAXIMA_FORBIDDEN, $maxima)
-                    && !str_contains($question['text'], '[[');
-                if (!$valid) {
-                    return null;
-                }
-                $question['variables'] = $variables;
-                return $question;
+                return ai_stack::normalise($item, $question);
 
             case 'match':
             case 'ddmatch':
@@ -347,9 +327,7 @@ final class ai_question_types {
                 $items[] = s(implode(' → ', $question['items']));
                 break;
             case 'stack':
-                $label = get_string('ai:stackvariables', 'mod_learningunit');
-                $items[] = $label . \html_writer::tag('pre', s($question['variables']));
-                $items[] = get_string('ai:stackcheck', 'mod_learningunit');
+                $items = array_merge($items, ai_stack::preview_items($question));
                 break;
         }
         if (!empty($question['distractors'])) {
@@ -388,10 +366,10 @@ final class ai_question_types {
      * @return string HTML
      */
     public static function question_html(array $question): string {
-        $html = '<p>' . s($question['text']) . '</p>';
         if ($question['type'] === 'stack') {
-            $html .= '<p>[[input:ans1]] [[validation:ans1]]</p>';
+            return ai_stack::question_html($question);
         }
+        $html = '<p>' . s($question['text']) . '</p>';
         if ($question['type'] === 'gapselect' || $question['type'] === 'ddwtos') {
             $choices = self::choices($question);
             $gap = 0;
@@ -518,21 +496,7 @@ final class ai_question_types {
                 break;
 
             case 'stack':
-                $xml .= '    <questionvariables><text>' . $x($question['variables']) . "</text></questionvariables>\n";
-                $xml .= "    <specificfeedback format=\"html\"><text>[[feedback:prt1]]</text></specificfeedback>\n";
-                $xml .= "    <input><name>ans1</name><type>algebraic</type><tans>ta1</tans><boxsize>20</boxsize>"
-                    . "<mustverify>1</mustverify><showvalidation>1</showvalidation></input>\n";
-                $xml .= "    <prt><name>prt1</name><value>1</value><autosimplify>1</autosimplify><feedbackstyle>1</feedbackstyle>"
-                    . "<feedbackvariables><text></text></feedbackvariables>\n";
-                $xml .= "      <node><name>0</name><answertest>AlgEquiv</answertest><sans>ans1</sans><tans>ta1</tans>"
-                    . "<testoptions></testoptions><quiet>0</quiet>"
-                    . "<truescoremode>=</truescoremode><truescore>1</truescore><truepenalty></truepenalty>"
-                    . "<truenextnode>-1</truenextnode><trueanswernote>prt1-1-T</trueanswernote>"
-                    . "<truefeedback format=\"html\"><text></text></truefeedback>"
-                    . "<falsescoremode>=</falsescoremode><falsescore>0</falsescore><falsepenalty></falsepenalty>"
-                    . "<falsenextnode>-1</falsenextnode><falseanswernote>prt1-1-F</falseanswernote>"
-                    . "<falsefeedback format=\"html\"><text></text></falsefeedback></node>\n";
-                $xml .= "    </prt>\n";
+                $xml .= ai_stack::xml_body($question);
                 break;
 
             case 'match':

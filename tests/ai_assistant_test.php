@@ -253,25 +253,59 @@ final class ai_assistant_test extends \advanced_testcase {
     }
 
     /**
-     * STACK questions need a model answer ta1 and no forbidden Maxima; the text gets input and validation.
+     * STACK questions: inputs, trees and tests are checked; loops, unreachable nodes, unknown blocks,
+     * unused inputs and forbidden Maxima are refused.
      */
     public function test_parse_stack(): void {
-        $raw = json_encode(['questions' => [
-            ['type' => 'stack', 'name' => 'Square', 'text' => 'Expand \\((x+{@a@})^2\\). What do you get?',
-                'variables' => 'a:rand(5)+2; ta1:expand((x+a)^2);'],
-            ['type' => 'stack', 'text' => 'Evil {@system("ls")@}', 'variables' => 'ta1:1;'],
-            ['type' => 'stack', 'text' => 'No model answer', 'variables' => 'a:2;'],
-            ['type' => 'stack', 'text' => 'Lisp', 'variables' => ':lisp (quit); ta1:1;'],
-            ['type' => 'stack', 'text' => 'Own input [[input:ans2]]', 'variables' => 'ta1:1;'],
-        ]]);
-        $questions = ai_assistant::parse_questions($raw, ['stack']);
+        $node = fn(string $sans, string $tans, int $falsenext): array => [
+            'test' => 'NumAbsolute', 'sans' => $sans, 'tans' => $tans, 'options' => '0.01',
+            'true' => ['score' => 1, 'next' => -1], 'false' => ['score' => 0, 'next' => $falsenext, 'feedback' => 'Check'],
+        ];
+        $good = [
+            'type' => 'stack', 'name' => 'Square',
+            'text' => "Solve \\({@a@}x^2={@y@}\\).\n\n\\(x^2=\\) [[input:ans_sq]]\n\n\\(x=\\) [[input:ans1]] [[validation:ans1]]",
+            'variables' => "a: rand(3)+2;\nq: 4;\ny: a*q;",
+            'inputs' => [
+                ['name' => 'ans_sq', 'type' => 'numerical', 'answer' => 'q'],
+                ['name' => 'ans1', 'type' => 'numerical', 'answer' => 'sqrt(q)'],
+            ],
+            'prts' => [
+                ['name' => 'prt_sq', 'value' => 0.5, 'nodes' => [$node('ans_sq', 'q', 1), $node('ans_sq', 'y', -1)]],
+                ['name' => 'prt_sol', 'value' => 0.5, 'nodes' => [$node('abs(ans1)', 'sqrt(q)', -1)]],
+            ],
+            'tests' => [
+                ['inputs' => ['ans_sq' => 'q', 'ans1' => '2'],
+                    'expected' => ['prt_sq' => ['score' => 1, 'note' => '0-T'], 'prt_sol' => ['score' => 1, 'note' => '0-T']]],
+                ['inputs' => ['unknown' => '1'], 'expected' => ['prt_sq' => ['score' => 1, 'note' => '0-T']]],
+            ],
+        ];
+        $loop = $good;
+        $loop['prts'][0]['nodes'][1]['false']['next'] = 0;
+        $unreachable = $good;
+        $unreachable['prts'][0]['nodes'][0]['false']['next'] = -1;
+        $block = $good;
+        $block['text'] .= ' [[if test="is(a>2)"]]x[[/if]]';
+        $evil = $good;
+        $evil['variables'] .= ' system("ls");';
+        $unused = $good;
+        $unused['inputs'][] = ['name' => 'ans9', 'type' => 'algebraic', 'answer' => '1'];
+        $unused['text'] .= ' [[input:ans9]]';
+
+        $questions = ai_assistant::parse_questions(
+            json_encode(['questions' => [$good, $loop, $unreachable, $block, $evil, $unused]]),
+            ['stack']
+        );
         $this->assertCount(1, $questions);
-        $this->assertSame('a:rand(5)+2; ta1:expand((x+a)^2);', $questions[0]['variables']);
+        $question = $questions[0];
+        $this->assertCount(1, $question['tests']);
+        $this->assertSame('{@[a, q, y]@}', $question['note']);
+        $this->assertStringContainsString('[[input:ans_sq]] [[validation:ans_sq]]', $question['text']);
 
         $xml = ai_assistant::questions_to_xml($questions);
-        $this->assertStringContainsString('[[input:ans1]] [[validation:ans1]]', $xml);
-        $this->assertStringContainsString('<text>[[feedback:prt1]]</text></specificfeedback>', $xml);
-        $this->assertStringContainsString('<answertest>AlgEquiv</answertest>', $xml);
+        $this->assertStringContainsString("[[feedback:prt_sq]]\n[[feedback:prt_sol]]", $xml);
+        $this->assertStringContainsString('<falsenextnode>1</falsenextnode><falseanswernote>prt_sq-0-F</falseanswernote>', $xml);
+        $this->assertStringContainsString('<expectedanswernote>prt_sol-0-T</expectedanswernote>', $xml);
+        $this->assertStringContainsString('<questionnote format="html"><text>{@[a, q, y]@}</text></questionnote>', $xml);
     }
 
     /**

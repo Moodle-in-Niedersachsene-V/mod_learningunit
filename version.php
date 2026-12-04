@@ -27,8 +27,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'mod_learningunit';
-$plugin->version = 2026112225;
-$plugin->release = '0.13.2';
+$plugin->version = 2026112226;
+$plugin->release = '0.14.0';
 $plugin->requires = 2025100600;
 $plugin->supported = [501, 503];
 $plugin->maturity = MATURITY_ALPHA;

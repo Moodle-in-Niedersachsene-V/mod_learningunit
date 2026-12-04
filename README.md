@@ -4,7 +4,7 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance runs through the Moodle AI subsystem
 (companion plugin `aiplacement_aiauthoring`). The unit works completely without AI.
 
-## Status: build 2026112225 (release 0.13.2, alpha) – stage 2 (AI assistance)
+## Status: build 2026112226 (release 0.14.0, alpha) – stage 2 (AI assistance)
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)
@@ -81,7 +81,7 @@ respected. Before the first request the teacher accepts the AI usage policy of t
   saved with the block. The answer is cleaned to a few HTML tags without attributes.
 - **Questions with AI** (per page, editor overview): core types multiple choice, true/false, short answer,
   numerical, matching, ordering, select missing words (`gapselect`), drag and drop into text (`ddwtos`) and – if
-  installed – STACK (`qtype_stack`, one algebraic answer, checked by STACK on import), all-or-nothing multiple choice (`qtype_multichoiceset`), MTF (`qtype_mtf`), Kprim
+  installed – STACK (`qtype_stack`: up to 4 inputs, up to 3 PRTs with nodes for typical mistakes, question tests; checked by STACK on import), all-or-nothing multiple choice (`qtype_multichoiceset`), MTF (`qtype_mtf`), Kprim
   (`qtype_matrix`), drag-and-drop matching (`qtype_ddmatch`) and gap fill (`qtype_gapfill`). Types that need manual
   grading or their own syntax (free text, Formulas, CodeRunner, …) are not offered. The AI answers in JSON; every question is checked and shown for
   review. Selected questions are imported as Moodle XML into the category "AI questions" of the unit's
