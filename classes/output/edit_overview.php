@@ -22,6 +22,7 @@ use mod_learningunit\local\content_manager;
 use mod_learningunit\local\media_block;
 use mod_learningunit\local\page_rules;
 use mod_learningunit\local\question_blocks;
+use mod_learningunit\local\worksheet;
 
 /**
  * Overview of pages and blocks in the editor.
@@ -73,6 +74,13 @@ final class edit_overview implements \renderable, \templatable {
                 if ($block->type === block_types::QUESTION) {
                     $preview = $questionblocks->get_question_name($block->id) ?:
                         get_string('noquestionchosen', 'mod_learningunit');
+                } else if ($block->type === block_types::WORKSHEET) {
+                    $fields = worksheet::count_fields((string) $block->content);
+                    $preview = get_string('worksheet:fieldcount', 'mod_learningunit', $fields) . ' – '
+                        . shorten_text(worksheet::preview_text((string) $block->content), 140);
+                    if (!$questionblocks->get_entryid((int) $block->id)) {
+                        $warnings[] = ['text' => get_string('worksheet:noquestion', 'mod_learningunit'), 'help' => ''];
+                    }
                 } else if (block_types::is_media($block->type)) {
                     $preview = shorten_text(media_block::preview($context, $block), 160);
                     foreach (media_block::get_warnings($context, $block) as $key) {

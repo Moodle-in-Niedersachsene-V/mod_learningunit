@@ -187,7 +187,7 @@ final class scorm_export {
             $this->files['files/' . $blockkey . $file->get_filepath() . $file->get_filename()] = $file;
         }
 
-        if ($block->type === block_types::QUESTION) {
+        if (block_types::has_question($block->type)) {
             return $this->render_question($block, $blockkey);
         }
         if ($block->type === block_types::IMAGE) {

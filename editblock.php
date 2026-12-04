@@ -28,6 +28,7 @@ use mod_learningunit\form\block_form;
 use mod_learningunit\form\image_block_form;
 use mod_learningunit\form\question_block_form;
 use mod_learningunit\form\video_block_form;
+use mod_learningunit\form\worksheet_block_form;
 use mod_learningunit\local\ai_assistant;
 use mod_learningunit\local\block_layout;
 use mod_learningunit\local\block_types;
@@ -35,6 +36,7 @@ use mod_learningunit\local\content_manager;
 use mod_learningunit\local\editor_options;
 use mod_learningunit\local\media_block;
 use mod_learningunit\local\question_blocks;
+use mod_learningunit\local\worksheet;
 
 $id = required_param('id', PARAM_INT);
 $blockid = optional_param('blockid', 0, PARAM_INT);
@@ -124,6 +126,42 @@ if ($type === block_types::QUESTION) {
     if ($data = $form->get_data()) {
         $savedid = $blockid ?: $manager->add_block($pageid, block_types::QUESTION);
         $manager->set_block_question($savedid, (int) $data->questionentry);
+        $manager->set_block_width($savedid, (int) $data->width);
+        redirect($returnurl);
+    }
+    echo $OUTPUT->header();
+    $form->display();
+    echo $OUTPUT->footer();
+    exit;
+}
+
+if ($type === block_types::WORKSHEET) {
+    // Worksheets have no files: the text becomes a question, whose files would live elsewhere.
+    $editoroptions = ['maxfiles' => 0, 'noclean' => false, 'context' => $context, 'subdirs' => false];
+    $form = new worksheet_block_form($url, ['editoroptions' => $editoroptions]);
+    $form->set_data([
+        'id' => $cm->id,
+        'pageid' => $pageid,
+        'blockid' => $blockid,
+        'width' => $block->width ?? block_layout::FULL,
+        'content_editor' => ['text' => $block->content ?? '', 'format' => FORMAT_HTML],
+    ]);
+    if ($form->is_cancelled()) {
+        redirect($returnurl);
+    }
+    if ($data = $form->get_data()) {
+        $html = clean_text((string) $data->content_editor['text'], FORMAT_HTML);
+        $savedid = $blockid ?: $manager->add_block($pageid, block_types::WORKSHEET);
+        $page = $manager->get_page($pageid);
+        $name = get_string('blocktype_worksheet', 'mod_learningunit') . ': ' . format_string($page->title);
+        try {
+            worksheet::save($manager, $context, $course, $savedid, $html, $name);
+        } catch (moodle_exception $e) {
+            if (!$blockid) {
+                $manager->delete_block($savedid);
+            }
+            throw $e;
+        }
         $manager->set_block_width($savedid, (int) $data->width);
         redirect($returnurl);
     }

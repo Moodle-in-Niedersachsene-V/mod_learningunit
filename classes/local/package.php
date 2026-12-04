@@ -83,8 +83,11 @@ final class package {
                     'contentformat' => (int) $block->contentformat,
                     'width' => block_layout::clean($block->width),
                 ];
-                if ($block->type === block_types::QUESTION) {
-                    $entry['content'] = '';
+                if (block_types::has_question($block->type)) {
+                    // A worksheet keeps its text; the question is created from it and exported as well.
+                    if ($block->type === block_types::QUESTION) {
+                        $entry['content'] = '';
+                    }
                     $questionid = $references->get_questionid((int) $block->id);
                     if ($questionid) {
                         $questionids[] = $questionid;
@@ -277,7 +280,10 @@ final class package {
                 if (block_types::is_media($type)) {
                     $settings = media_block::decode((string) ($block['content'] ?? ''));
                     $manager->update_block($blockid, media_block::encode($type, $settings), FORMAT_PLAIN);
-                } else if ($type === block_types::QUESTION) {
+                } else if (block_types::has_question($type)) {
+                    if ($type === block_types::WORKSHEET) {
+                        $manager->update_block($blockid, (string) ($block['content'] ?? ''), FORMAT_HTML);
+                    }
                     $index = (int) ($block['question'] ?? 0);
                     if ($index > 0 && isset($questionids[$index - 1])) {
                         $entryid = (int) $DB->get_field(

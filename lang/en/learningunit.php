@@ -130,6 +130,14 @@ $string['blocktype_text'] = 'Text';
 $string['blocktype_text_help'] = 'Explanatory text. You can format it and add pictures, links and media with the editor.';
 $string['blocktype_video'] = 'Video';
 $string['blocktype_video_help'] = 'A video link. Choose a video with the file picker, for example from PeerTube, or paste a link. The media players of this site show it as a player; otherwise learners see a link.';
+$string['blocktype_worksheet'] = 'Worksheet';
+$string['blocktype_worksheet_help'] = 'Write a text and mark fields that learners fill in with double square brackets:
+
+* [[answer]] – text field; variants with a vertical bar: [[colour|color]]
+* [[#3,5]] – number; with tolerance: [[#3,5±0,1]]
+* [[Berlin|*Paris|Rome]] – drop-down list; the star marks the correct option
+
+The fields are checked like a question: learners get feedback, the worksheet counts for the grade and for the rules of the unit. In the background it is saved as a Cloze question in the category "Worksheets" of the question bank of this unit. Pictures are not possible inside the worksheet; use an image block above it.';
 $string['blockwidth'] = 'Width';
 $string['blockwidth_help'] = 'How much of the page width the block uses. Blocks follow each other in rows: two blocks with half width stand side by side, a block with two thirds next to one with one third. When a row is full, the next block starts a new row. On small screens such as phones every block uses the full width.';
 $string['cannotattempt'] = 'You can see this question but not answer it.';
@@ -309,3 +317,17 @@ $string['widthfull'] = 'Full width';
 $string['widthhalf'] = 'Half width';
 $string['widththird'] = 'One third';
 $string['widthtwothirds'] = 'Two thirds';
+$string['worksheet:clozesyntax'] = 'The text contains Cloze syntax like {1:SHORTANSWER:…}. Please use only fields in double square brackets.';
+$string['worksheet:defaulthint'] = 'Check the fields marked as wrong and try again.';
+$string['worksheet:emptyfield'] = 'The field is empty.';
+$string['worksheet:fieldcount'] = '{$a} field(s)';
+$string['worksheet:invalid'] = 'The worksheet contains invalid fields: {$a}';
+$string['worksheet:invalidchars'] = 'Fields must not contain <, >, {, }, [ or ].';
+$string['worksheet:invalidchoice'] = 'A drop-down list needs at least two options and exactly one option marked with *.';
+$string['worksheet:invalidnumber'] = 'Write a number like [[#3,5]] or [[#3,5±0,1]].';
+$string['worksheet:nofields'] = 'The worksheet has no fields. Mark fields with double square brackets, for example [[answer]].';
+$string['worksheet:noquestion'] = 'The question of this worksheet is missing. Please open and save the worksheet again.';
+$string['worksheet:questioncategory'] = 'Worksheets';
+$string['worksheet:syntax'] = 'Fields: <code>[[answer]]</code> or <code>[[colour|color]]</code> for text, <code>[[#3,5±0,1]]</code> for a number, <code>[[Berlin|*Paris|Rome]]</code> for a drop-down list (* = correct).';
+$string['worksheet:toolong'] = 'An answer may have at most 100 characters.';
+$string['worksheet:toomanyfields'] = 'A worksheet may have at most {$a} fields. Please split it into several worksheets.';

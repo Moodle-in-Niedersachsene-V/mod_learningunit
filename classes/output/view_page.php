@@ -89,7 +89,7 @@ final class view_page implements \renderable, \templatable {
 
         $blocks = [];
         foreach ($this->blocks as $block) {
-            if ($block->type === block_types::QUESTION) {
+            if (block_types::has_question($block->type)) {
                 $html = $this->questionhtml[(int) $block->id] ?? '';
                 if ($html === '' && !$this->canattempt) {
                     $html = \html_writer::div(get_string('cannotattempt', 'mod_learningunit'), 'alert alert-secondary');

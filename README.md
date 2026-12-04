@@ -4,7 +4,7 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance runs through the Moodle AI subsystem
 (companion plugin `aiplacement_aiauthoring`). The unit works completely without AI.
 
-## Status: build 2026112228 (release 0.14.2, alpha) – stage 2 (AI assistance)
+## Status: build 2026112229 (release 0.15.0, alpha) – stage 2 (AI assistance)
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)
@@ -69,6 +69,23 @@ Teachers build units by hand; optional AI assistance runs through the Moodle AI 
   after answering" and page rules work as in Moodle; skipped pages do not count. The package reports
   `cmi.core.score.raw` (0–100), `cmi.core.lesson_status` (completed at the end of the way) and keeps progress
   and answers in `cmi.suspend_data` (up to 4000 characters).
+
+## Worksheets
+
+The block **Worksheet** is a text with fields that learners fill in directly in the text. Fields are written in
+double square brackets:
+
+- `[[answer]]`, `[[colour|color]]` – text field, every variant is accepted
+- `[[#3,5]]`, `[[#3,5±0,1]]` – number with optional tolerance (decimal comma or point)
+- `[[Berlin|*Paris|Rome]]` – drop-down list, `*` marks the correct option
+
+On saving, the text becomes a Cloze question (`qtype_multianswer`, Moodle core) in the category "Worksheets" of
+the unit's question bank; the block keeps the teacher's text and is linked to the question. Attempts, grading,
+page rules, backup/restore and the `.lu.zip` export therefore work like for question blocks. A changed text
+creates a new question; the old one is deleted, or hidden by Moodle if attempts use it. Fields are checked before
+saving (empty fields, invalid numbers, drop-down lists without exactly one correct option, Cloze syntax in the text,
+at most 30 fields). Worksheets have no files; pictures go into an image block. The SCORM player does not support
+Cloze questions yet.
 
 ## AI assistance (optional)
 

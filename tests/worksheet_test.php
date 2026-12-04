@@ -1,0 +1,135 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace mod_learningunit;
+
+use mod_learningunit\local\block_types;
+use mod_learningunit\local\content_manager;
+use mod_learningunit\local\package;
+use mod_learningunit\local\question_blocks;
+use mod_learningunit\local\worksheet;
+use PHPUnit\Framework\Attributes\CoversClass;
+
+/**
+ * Tests for worksheets: fields in the text become a Cloze question.
+ *
+ * @package    mod_learningunit
+ * @copyright  2026 Moodle in Niedersachsen e. V.
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+#[CoversClass(worksheet::class)]
+final class worksheet_test extends \advanced_testcase {
+    /** @var string A worksheet with all kinds of fields. */
+    private const TEXT = '<p>The capital of France is [[Berlin|*Paris|Rome]]. Plants use [[photosynthesis|fotosynthesis]]. '
+        . '3,5 + 1 = [[#4,5]] and pi is about [[#3,14±0,01]].</p>';
+
+    /**
+     * Fields become Cloze syntax; numbers may use a decimal comma; special characters are escaped.
+     */
+    public function test_to_cloze(): void {
+        $cloze = worksheet::to_cloze(self::TEXT);
+        $this->assertSame([], $cloze['errors']);
+        $this->assertSame(4, $cloze['fields']);
+        $this->assertStringContainsString('{1:MULTICHOICE:Berlin~=Paris~Rome}', $cloze['text']);
+        $this->assertStringContainsString('{1:SHORTANSWER:=photosynthesis~=fotosynthesis}', $cloze['text']);
+        $this->assertStringContainsString('{1:NUMERICAL:=4.5:0}', $cloze['text']);
+        $this->assertStringContainsString('{1:NUMERICAL:=3.14:0.01}', $cloze['text']);
+
+        $escaped = worksheet::to_cloze('<p>[[a/b ~ c#d]] and [[<strong>bold</strong>]]</p>');
+        $this->assertStringContainsString('{1:SHORTANSWER:=a\/b \~ c\#d}', $escaped['text']);
+        $this->assertStringContainsString('{1:SHORTANSWER:=bold}', $escaped['text']);
+    }
+
+    /**
+     * Invalid fields, Cloze syntax in the text and texts without fields are refused.
+     */
+    public function test_invalid_fields(): void {
+        $errors = worksheet::to_cloze('<p>[[]] [[#abc]] [[*only]] [[a|*b|*c]] {1:SHORTANSWER:=x}</p>')['errors'];
+        $this->assertSame(
+            ['worksheet:emptyfield', 'worksheet:invalidnumber', 'worksheet:invalidchoice', 'worksheet:invalidchoice',
+                'worksheet:clozesyntax'],
+            array_column($errors, 1)
+        );
+        $this->assertSame('worksheet:nofields', worksheet::to_cloze('<p>No fields</p>')['errors'][0][1]);
+    }
+
+    /**
+     * Saving creates a Cloze question; a changed text creates a new one, an unchanged text keeps it.
+     */
+    public function test_save_creates_and_replaces_question(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $unit = $this->getDataGenerator()->create_module('learningunit', ['course' => $course->id]);
+        $context = \context_module::instance($unit->cmid);
+        $manager = new content_manager($unit, $context);
+        $pageid = $manager->add_page('Worksheet');
+        $blockid = $manager->add_block($pageid, block_types::WORKSHEET);
+
+        worksheet::save($manager, $context, $course, $blockid, self::TEXT, 'Worksheet: test');
+
+        $references = new question_blocks($context);
+        $questionid = $references->get_questionid($blockid);
+        $question = $DB->get_record('question', ['id' => $questionid], '*', MUST_EXIST);
+        $this->assertSame('multianswer', $question->qtype);
+        $this->assertSame(4, $DB->count_records('question', ['parent' => $questionid]));
+        $this->assertSame(self::TEXT, $manager->get_block($blockid)->content);
+        $this->assertArrayHasKey($blockid, $manager->get_question_blocks($pageid));
+        $this->assertSame(
+            get_string('worksheet:questioncategory', 'mod_learningunit'),
+            worksheet::get_question_category($context)->name
+        );
+
+        worksheet::save($manager, $context, $course, $blockid, self::TEXT, 'Worksheet: test');
+        $this->assertEquals($questionid, $references->get_questionid($blockid));
+
+        worksheet::save($manager, $context, $course, $blockid, '<p>Water boils at [[#100]] °C.</p>', 'Worksheet: test');
+        $newquestionid = $references->get_questionid($blockid);
+        $this->assertNotEquals($questionid, $newquestionid);
+        $this->assertFalse($DB->record_exists('question', ['id' => $questionid]));
+
+        $this->expectException(\moodle_exception::class);
+        worksheet::save($manager, $context, $course, $blockid, '<p>[[#abc]]</p>', 'Worksheet: test');
+    }
+
+    /**
+     * A worksheet keeps its text and its question in the export of the unit.
+     */
+    public function test_package_round_trip(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $unit = $this->getDataGenerator()->create_module('learningunit', ['course' => $course->id]);
+        $context = \context_module::instance($unit->cmid);
+        $manager = new content_manager($unit, $context);
+        $pageid = $manager->add_page('Worksheet');
+        $blockid = $manager->add_block($pageid, block_types::WORKSHEET);
+        worksheet::save($manager, $context, $course, $blockid, self::TEXT, 'Worksheet: test');
+
+        $zipfile = package::export($unit, $context, $course);
+        $target = $this->getDataGenerator()->create_module('learningunit', ['course' => $course->id]);
+        $targetcontext = \context_module::instance($target->cmid);
+        package::import($zipfile, $target, $targetcontext, $course, false);
+
+        $targetmanager = new content_manager($target, $targetcontext);
+        $blocks = array_values($targetmanager->get_all_question_blocks());
+        $this->assertCount(1, $blocks);
+        $this->assertSame(block_types::WORKSHEET, $blocks[0]->type);
+        $this->assertSame(self::TEXT, $blocks[0]->content);
+        $this->assertNotNull((new question_blocks($targetcontext))->get_questionid((int) $blocks[0]->id));
+    }
+}

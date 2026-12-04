@@ -130,6 +130,14 @@ $string['blocktype_text'] = 'Text';
 $string['blocktype_text_help'] = 'Erklärender Text. Im Editor können Sie ihn formatieren und Bilder, Links und Medien einfügen.';
 $string['blocktype_video'] = 'Video';
 $string['blocktype_video_help'] = 'Ein Video-Link. Wählen Sie ein Video mit der Dateiauswahl, zum Beispiel aus PeerTube, oder fügen Sie einen Link ein. Die Medienplayer dieser Website zeigen es als Player an, sonst sehen Lernende einen Link.';
+$string['blocktype_worksheet'] = 'Arbeitsblatt';
+$string['blocktype_worksheet_help'] = 'Schreiben Sie einen Text und markieren Sie Felder, die Lernende ausfüllen, mit doppelten eckigen Klammern:
+
+* [[Antwort]] – Textfeld; Varianten mit senkrechtem Strich: [[Fotosynthese|Photosynthese]]
+* [[#3,5]] – Zahl; mit Toleranz: [[#3,5±0,1]]
+* [[Berlin|*Paris|Rom]] – Auswahlliste; der Stern markiert die richtige Option
+
+Die Felder werden wie eine Frage ausgewertet: Lernende erhalten eine Rückmeldung, das Arbeitsblatt zählt für die Bewertung und für die Regeln der Lerneinheit. Im Hintergrund wird es als Lückentextfrage (Cloze) in der Kategorie „Arbeitsblätter“ der Fragensammlung dieser Lerneinheit gespeichert. Bilder sind im Arbeitsblatt nicht möglich; nutzen Sie dafür einen Bild-Baustein darüber.';
 $string['blockwidth'] = 'Breite';
 $string['blockwidth_help'] = 'Wie viel der Seitenbreite der Baustein einnimmt. Bausteine reihen sich in Zeilen aneinander: Zwei Bausteine mit halber Breite stehen nebeneinander, ebenso einer mit zwei Dritteln neben einem mit einem Drittel. Ist eine Zeile voll, beginnt der nächste Baustein eine neue Zeile. Auf kleinen Bildschirmen wie Handys nimmt jeder Baustein die ganze Breite ein.';
 $string['cannotattempt'] = 'Sie können diese Frage sehen, aber nicht beantworten.';
@@ -309,3 +317,17 @@ $string['widthfull'] = 'Ganze Breite';
 $string['widthhalf'] = 'Halbe Breite';
 $string['widththird'] = 'Ein Drittel';
 $string['widthtwothirds'] = 'Zwei Drittel';
+$string['worksheet:clozesyntax'] = 'Der Text enthält Cloze-Syntax wie {1:SHORTANSWER:…}. Bitte verwenden Sie nur Felder in doppelten eckigen Klammern.';
+$string['worksheet:defaulthint'] = 'Prüfen Sie die als falsch markierten Felder und versuchen Sie es erneut.';
+$string['worksheet:emptyfield'] = 'Das Feld ist leer.';
+$string['worksheet:fieldcount'] = '{$a} Feld(er)';
+$string['worksheet:invalid'] = 'Das Arbeitsblatt enthält ungültige Felder: {$a}';
+$string['worksheet:invalidchars'] = 'Felder dürfen keine Zeichen <, >, {, }, [ oder ] enthalten.';
+$string['worksheet:invalidchoice'] = 'Eine Auswahlliste braucht mindestens zwei Optionen und genau eine mit * markierte Option.';
+$string['worksheet:invalidnumber'] = 'Schreiben Sie eine Zahl wie [[#3,5]] oder [[#3,5±0,1]].';
+$string['worksheet:nofields'] = 'Das Arbeitsblatt hat keine Felder. Markieren Sie Felder mit doppelten eckigen Klammern, zum Beispiel [[Antwort]].';
+$string['worksheet:noquestion'] = 'Die Frage zu diesem Arbeitsblatt fehlt. Bitte öffnen und speichern Sie das Arbeitsblatt erneut.';
+$string['worksheet:questioncategory'] = 'Arbeitsblätter';
+$string['worksheet:syntax'] = 'Felder: <code>[[Antwort]]</code> oder <code>[[Fotosynthese|Photosynthese]]</code> für Text, <code>[[#3,5±0,1]]</code> für eine Zahl, <code>[[Berlin|*Paris|Rom]]</code> für eine Auswahlliste (* = richtig).';
+$string['worksheet:toolong'] = 'Eine Antwort darf höchstens 100 Zeichen haben.';
+$string['worksheet:toomanyfields'] = 'Ein Arbeitsblatt darf höchstens {$a} Felder haben. Teilen Sie es bitte auf mehrere Arbeitsblätter auf.';

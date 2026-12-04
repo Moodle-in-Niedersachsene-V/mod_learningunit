@@ -41,13 +41,16 @@ final class block_types {
     /** @var string A question from the question bank of the unit. */
     public const QUESTION = 'question';
 
+    /** @var string Worksheet: text with fields that are checked like a Cloze question. */
+    public const WORKSHEET = 'worksheet';
+
     /**
      * All block types available in this version.
      *
      * @return string[]
      */
     public static function all(): array {
-        return [self::TEXT, self::NOTE, self::IMAGE, self::VIDEO, self::QUESTION];
+        return [self::TEXT, self::NOTE, self::IMAGE, self::VIDEO, self::QUESTION, self::WORKSHEET];
     }
 
     /**
@@ -68,6 +71,16 @@ final class block_types {
      */
     public static function is_media(string $type): bool {
         return $type === self::IMAGE || $type === self::VIDEO;
+    }
+
+    /**
+     * Whether blocks of the type are linked to a question (question and worksheet).
+     *
+     * @param string $type The type.
+     * @return bool
+     */
+    public static function has_question(string $type): bool {
+        return $type === self::QUESTION || $type === self::WORKSHEET;
     }
 
     /**

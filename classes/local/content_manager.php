@@ -279,7 +279,7 @@ final class content_manager {
      */
     public function set_block_question(int $blockid, int $entryid): void {
         $block = $this->get_block($blockid);
-        if ($block->type !== block_types::QUESTION) {
+        if (!block_types::has_question($block->type)) {
             throw new \moodle_exception('error:invalidblocktype', 'mod_learningunit');
         }
         (new question_blocks($this->context))->set_question($block->id, $entryid);
@@ -287,7 +287,7 @@ final class content_manager {
     }
 
     /**
-     * Get the question blocks of a page in order.
+     * Get the blocks of a page that are linked to a question (question and worksheet), in order.
      *
      * @param int $pageid The page id.
      * @return \stdClass[] Indexed by id.
@@ -295,12 +295,12 @@ final class content_manager {
     public function get_question_blocks(int $pageid): array {
         return array_filter(
             $this->get_blocks($pageid),
-            fn(\stdClass $block): bool => $block->type === block_types::QUESTION
+            fn(\stdClass $block): bool => block_types::has_question($block->type)
         );
     }
 
     /**
-     * Get all question blocks of the unit, in page and block order.
+     * Get all blocks of the unit that are linked to a question, in page and block order.
      *
      * @return \stdClass[] Indexed by id.
      */
@@ -309,9 +309,13 @@ final class content_manager {
         $sql = 'SELECT b.*
                   FROM {learningunit_block} b
                   JOIN {learningunit_page} p ON p.id = b.pageid
-                 WHERE p.learningunitid = :learningunitid AND b.type = :type
+                 WHERE p.learningunitid = :learningunitid AND b.type IN (:question, :worksheet)
               ORDER BY p.sortorder, b.sortorder, b.id';
-        return $DB->get_records_sql($sql, ['learningunitid' => $this->learningunit->id, 'type' => block_types::QUESTION]);
+        return $DB->get_records_sql($sql, [
+            'learningunitid' => $this->learningunit->id,
+            'question' => block_types::QUESTION,
+            'worksheet' => block_types::WORKSHEET,
+        ]);
     }
 
     /**
