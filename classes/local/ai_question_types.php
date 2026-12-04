@@ -556,6 +556,8 @@ final class ai_question_types {
                 $xml .= "    <layouttype>VERTICAL</layouttype>\n    <selecttype>ALL</selecttype>\n";
                 $xml .= "    <selectcount>0</selectcount>\n    <gradingtype>RELATIVE_NEXT_EXCLUDE_LAST</gradingtype>\n";
                 $xml .= "    <showgrading>SHOW</showgrading>\n    <numberingstyle>none</numberingstyle>\n";
+                // Without this element ordering fills in two default hints, which breaks the import of one hint.
+                $xml .= "    <shownumcorrect>1</shownumcorrect>\n";
                 foreach ($question['items'] as $item) {
                     $xml .= '    <answer fraction="1" format="html"><text>' . $x(s($item)) . '</text>'
                         . "<feedback format=\"html\"><text></text></feedback></answer>\n";
