@@ -180,7 +180,8 @@ if ($mode === 'questions') {
     $draft = ai_assistant::get_draft($cm->id, 'questions');
     if ($review && $draft && (int) $draft['pageid'] === $pageid) {
         $previews = array_map([ai_assistant::class, 'question_preview'], $draft['questions']);
-        $form = new ai_review_form(new moodle_url($url, ['review' => 1]), ['previews' => $previews]);
+        $hasstack = in_array('stack', array_column($draft['questions'], 'type'), true);
+        $form = new ai_review_form(new moodle_url($url, ['review' => 1]), ['previews' => $previews, 'hasstack' => $hasstack]);
         $form->set_data(['id' => $cm->id, 'pageid' => $pageid, 'review' => 1]);
         if ($form->is_cancelled()) {
             ai_assistant::clear_draft($cm->id, 'questions');
@@ -199,10 +200,24 @@ if ($mode === 'questions') {
             }
             try {
                 $broken = 0;
-                $added = ai_assistant::import_questions($manager, $context, $course, $pageid, $selected, $broken);
+                $failed = [];
+                $added = ai_assistant::import_questions(
+                    $manager,
+                    $context,
+                    $course,
+                    $pageid,
+                    $selected,
+                    $broken,
+                    $failed,
+                    !empty($data->keepbroken)
+                );
                 ai_assistant::clear_draft($cm->id, 'questions');
                 if ($broken) {
                     \core\notification::warning(get_string('ai:stackbroken', 'mod_learningunit', $broken));
+                }
+                foreach ($failed as $name => $reason) {
+                    $a = (object) ['name' => s($name), 'reason' => nl2br(s($reason))];
+                    \core\notification::error(get_string('ai:questionfailed', 'mod_learningunit', $a));
                 }
                 redirect(
                     $editurl,

@@ -589,7 +589,10 @@ final class ai_assistant {
      * @param \stdClass $course The course.
      * @param int $pageid The page that gets the question blocks.
      * @param array[] $questions Checked questions.
-     * @param int|null $broken Set to the number of questions that STACK marked as broken; they get no block.
+     * @param int|null $broken Set to the number of questions that STACK marked as broken; they get no block
+     *     and their reasons are added to $failed.
+     * @param string[]|null $failed Set to the reasons for questions that could not be imported, by question name.
+     * @param bool $keepbroken Whether broken STACK questions get a block anyway (for example without Maxima on this site).
      * @return int Number of question blocks added.
      */
     public static function import_questions(
@@ -599,16 +602,35 @@ final class ai_assistant {
         int $pageid,
         array $questions,
         ?int &$broken = null,
+        ?array &$failed = null,
+        bool $keepbroken = false,
     ): int {
         global $DB;
         $manager->get_page($pageid);
+        $broken = 0;
+        $failed = [];
         if (!$questions) {
             return 0;
         }
         $category = self::get_question_category($context);
-        $questionids = question_transfer::import_xml(self::questions_to_xml($questions), $category, $course);
+        // Each question is imported on its own, so that one faulty question does not stop the others.
+        $questionids = [];
+        $messages = [];
+        foreach ($questions as $question) {
+            try {
+                $ids = question_transfer::import_xml(self::questions_to_xml([$question]), $category, $course, false);
+                if (!$ids) {
+                    throw new \moodle_exception('error:questionimport', 'mod_learningunit', '', '');
+                }
+                foreach ($ids as $id) {
+                    $questionids[] = $id;
+                    $messages[$id] = [$question['name'], question_transfer::$lastmessages];
+                }
+            } catch (\Throwable $e) {
+                $failed[$question['name']] = $e->getMessage();
+            }
+        }
         $added = 0;
-        $broken = 0;
         $dbman = $DB->get_manager();
         $stacktable = $dbman->table_exists('qtype_stack_options');
         foreach ($questionids as $questionid) {
@@ -619,7 +641,13 @@ final class ai_assistant {
             // STACK checks the question on import and marks it as broken if Maxima or the structure is wrong.
             if ($stacktable && $DB->record_exists('qtype_stack_options', ['questionid' => $questionid, 'isbroken' => 1])) {
                 $broken++;
-                continue;
+                [$name, $reason] = $messages[$questionid];
+                if ($reason !== '') {
+                    $failed[$name] = $reason;
+                }
+                if (!$keepbroken) {
+                    continue;
+                }
             }
             $blockid = $manager->add_block($pageid, block_types::QUESTION);
             $manager->set_block_question($blockid, $entryid);

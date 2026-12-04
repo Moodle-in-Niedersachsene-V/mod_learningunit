@@ -343,7 +343,9 @@ final class ai_question_types {
      * @return string
      */
     public static function x(string $value): string {
-        return htmlspecialchars($value, ENT_QUOTES | ENT_XML1, 'UTF-8');
+        // Control characters are not allowed in XML 1.0.
+        $value = preg_replace('~[\x00-\x08\x0B\x0C\x0E-\x1F]~', '', $value);
+        return htmlspecialchars($value, ENT_QUOTES | ENT_XML1 | ENT_SUBSTITUTE, 'UTF-8');
     }
 
     /**

@@ -23,7 +23,7 @@ require_once($CFG->libdir . '/formslib.php');
 /**
  * Review of AI questions: the teacher chooses which ones are imported.
  *
- * Custom data: previews (HTML of each question, already escaped).
+ * Custom data: previews (HTML of each question, already escaped), hasstack (whether STACK questions are included).
  *
  * @package    mod_learningunit
  * @copyright  2026 Moodle in Niedersachsen e. V.
@@ -47,6 +47,11 @@ class ai_review_form extends \moodleform {
             $mform->addElement('advcheckbox', 'take[' . $index . ']', $label);
             $mform->setDefault('take[' . $index . ']', 1);
             $mform->addElement('static', 'preview' . $index, '', $preview);
+        }
+
+        if (!empty($this->_customdata['hasstack'])) {
+            $mform->addElement('advcheckbox', 'keepbroken', get_string('ai:keepbroken', 'mod_learningunit'));
+            $mform->addHelpButton('keepbroken', 'ai:keepbroken', 'mod_learningunit');
         }
 
         $this->add_action_buttons(true, get_string('ai:importselected', 'mod_learningunit'));

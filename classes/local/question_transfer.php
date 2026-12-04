@@ -27,6 +27,9 @@ namespace mod_learningunit\local;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class question_transfer {
+    /** @var string Messages of the last import, for example why STACK marked a question as broken. */
+    public static string $lastmessages = '';
+
     /**
      * Load the libraries for question import and export.
      */
@@ -63,7 +66,10 @@ final class question_transfer {
         if (!$format->exportpreprocess()) {
             throw new \moodle_exception('error:questionexport', 'mod_learningunit');
         }
-        return (string) $format->exportprocess(false);
+        $xml = (string) $format->exportprocess(false);
+        // STACK stores whether a question was broken on this site, for example because Maxima was missing.
+        // The target site checks the question again on import, so the flag is not carried over.
+        return str_replace('<isbroken>1</isbroken>', '<isbroken>0</isbroken>', $xml);
     }
 
     /**
@@ -72,10 +78,16 @@ final class question_transfer {
      * @param string $xml The Moodle XML.
      * @param \stdClass $category Target category (in a module context).
      * @param \stdClass $course The course.
+     * @param bool $stoponerror Whether one faulty question stops the whole import.
      * @return int[] Ids of the new questions, in the order of the XML.
      * @throws \moodle_exception If the import fails.
      */
-    public static function import_xml(string $xml, \stdClass $category, \stdClass $course): array {
+    public static function import_xml(
+        string $xml,
+        \stdClass $category,
+        \stdClass $course,
+        bool $stoponerror = true,
+    ): array {
         self::require_libraries();
         $dir = make_request_directory();
         $filename = $dir . '/questions.xml';
@@ -91,20 +103,46 @@ final class question_transfer {
         $format->setMatchgrades('nearest');
         $format->setCatfromfile(false);
         $format->setContextfromfile(false);
-        $format->setStoponerror(true);
-        $format->set_display_progress(false);
+        $format->setStoponerror($stoponerror);
+        // With progress output, question types such as STACK print the reasons for their errors.
+        $format->set_display_progress(true);
 
         // The import writes its messages to the page; they are collected and only shown on errors.
         ob_start();
         try {
             $ok = $format->importpreprocess() && $format->importprocess() && $format->importpostprocess();
         } finally {
-            $messages = trim(strip_tags((string) ob_get_clean()));
+            $messages = self::clean_messages((string) ob_get_clean());
         }
+        self::$lastmessages = $messages;
         if (!$ok) {
             throw new \moodle_exception('error:questionimport', 'mod_learningunit', '', $messages);
         }
         return array_map('intval', $format->questionids);
+    }
+
+    /**
+     * Error messages of an import as plain text, without the quoted question text and progress messages.
+     *
+     * @param string $output HTML output of the import.
+     * @return string
+     */
+    private static function clean_messages(string $output): string {
+        $output = preg_replace('~<blockquote>.*?</blockquote>~s', ' ', $output);
+        $output = str_replace(['<br />', '<br>', '</div>', '</p>'], "\n", $output);
+        $lines = [];
+        $parsing = get_string('parsingquestions', 'question');
+        $importing = \core_text::substr(get_string('importingquestions', 'question', 0), 0, 10);
+        foreach (explode("\n", html_entity_decode(strip_tags($output), ENT_QUOTES, 'UTF-8')) as $line) {
+            $line = trim(preg_replace('~\s+~u', ' ', $line));
+            // Progress messages and the numbered list of imported questions are left out.
+            $isprogress = str_starts_with($line, $parsing) || str_starts_with($line, $importing)
+                || preg_match('~^\d+\.\s~', $line);
+            if ($line !== '' && !$isprogress) {
+                $lines[] = $line;
+            }
+        }
+        return \core_text::substr(implode("\n", array_unique($lines)), 0, 2000);
     }
 
     /**
