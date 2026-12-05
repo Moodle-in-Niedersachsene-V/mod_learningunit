@@ -115,7 +115,10 @@ if ($questionblocks && $canattempt) {
     $options = $attemptmanager->get_display_options();
     foreach ($slots as $blockid => $slot) {
         $quba->render_question_head_html($slot);
-        $questionhtml[$blockid] = $quba->render_question($slot, $options, ($numbers[$blockid] ?? 0) + 1);
+        $questionhtml[$blockid] = \mod_learningunit\local\field_feedback::decorate(
+            $quba->render_question($slot, $options, ($numbers[$blockid] ?? 0) + 1),
+            $quba->get_question_attempt($slot)
+        );
     }
     question_engine::initialise_js();
     $nextlocked = !$navigation->is_free() && !empty($unit->requireanswered)

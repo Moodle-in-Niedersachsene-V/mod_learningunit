@@ -88,7 +88,11 @@ types are Moodle core. The block stores the teacher's text, the mode and the dis
 earlier builds is still read) and is linked to the question in the category "Worksheets" of the unit's question
 bank. Attempts, grading, page rules, backup/restore and the `.lu.zip` export work like for question blocks. A changed
 worksheet creates a new question; the old one is deleted, or hidden if attempts use it (`mod_learningunit_questions_in_use`).
-The hint shows the number of correct fields and clears the wrong ones for the next try.
+The hint shows the number of correct fields and clears the wrong ones for the next try. While learners may try again,
+every field is marked green or red with its feedback (`classes/local/field_feedback.php`); Moodle's interactive behaviour
+itself only reveals this when the question is finished. Feedback written directly after the correct answer is shown
+for a correct field; feedback for wrong answers needs `~*` or `~mistake`. A case sensitive field also hints at upper
+and lower case when only the case is wrong.
 
 Teachers can **print** a worksheet (empty, with a name line and the word bank) or its **solution**; the browser
 saves it as PDF. With AI, **"Draft with AI"** puts fields into the current text or writes a new worksheet; the

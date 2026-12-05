@@ -66,3 +66,27 @@
         display: none;
     }
 }
+
+.mod-learningunit-view .que .mod-learningunit-fieldright {
+    border: 2px solid #198754;
+    background-color: #e8f5ee;
+}
+
+.mod-learningunit-view .que .mod-learningunit-fieldwrong {
+    border: 2px solid #dc3545;
+    background-color: #fbeaec;
+}
+
+.mod-learningunit-view .que .mod-learningunit-fieldfeedback {
+    margin: 0 0.35rem 0 0.15rem;
+    font-size: 0.9em;
+    font-style: italic;
+}
+
+.mod-learningunit-view .que .mod-learningunit-fieldfeedback.mod-learningunit-fieldcorrect {
+    color: #0f5132;
+}
+
+.mod-learningunit-view .que .mod-learningunit-fieldfeedback.mod-learningunit-fieldincorrect {
+    color: #842029;
+}
