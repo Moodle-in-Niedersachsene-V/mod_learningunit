@@ -4,7 +4,7 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance runs through the Moodle AI subsystem
 (companion plugin `aiplacement_aiauthoring`). The unit works completely without AI.
 
-## Status: build 2026112236 (release 0.18.0, alpha) – stage 4 (worksheets and flashcards)
+## Status: build 2026112237 (release 0.18.1, alpha) – stage 4 (worksheets and flashcards)
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)

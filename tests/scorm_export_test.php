@@ -156,7 +156,9 @@ final class scorm_export_test extends \advanced_testcase {
         $this->assertTrue($clozedata['gaps'][0]['usecase']);
         $this->assertStringContainsString('Owls', implode(' ', array_column($clozedata['gaps'][1]['answers'], 'feedback')));
         $number = $clozedata['gaps'][2]['answers'][0];
-        $this->assertSame([40.0, 40.0], [(float) $number['min'], (float) $number['max']]);
+        // Moodle widens an exact number by a tiny tolerance.
+        $this->assertEqualsWithDelta(40.0, (float) $number['min'], 0.001);
+        $this->assertEqualsWithDelta(40.0, (float) $number['max'], 0.001);
         $this->assertSame(['Berlin', 'Paris', 'Rom'], array_column($clozedata['gaps'][3]['answers'], 'text'));
 
         $this->assertSame(2, substr_count($bankdata['text'], '[[LUGAP_'));
