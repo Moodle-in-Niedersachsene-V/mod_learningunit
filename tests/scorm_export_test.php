@@ -21,6 +21,7 @@ use mod_learningunit\local\content_manager;
 use mod_learningunit\local\media_block;
 use mod_learningunit\local\page_rules;
 use mod_learningunit\local\scorm_export;
+use mod_learningunit\local\worksheet;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
@@ -90,7 +91,7 @@ final class scorm_export_test extends \advanced_testcase {
 
         $dir = make_request_directory();
         get_file_packer('application/zip')->extract_to_pathname($zipfile, $dir);
-        foreach (['imsmanifest.xml', 'index.html', 'player.js', 'player.css', 'files/b7/leaf.png'] as $path) {
+        foreach (['imsmanifest.xml', 'index.html', 'player.js', 'player.css', 'flashcards.js', 'files/b7/leaf.png'] as $path) {
             $this->assertFileExists($dir . '/' . $path);
         }
         $manifest = file_get_contents($dir . '/imsmanifest.xml');
@@ -116,6 +117,53 @@ final class scorm_export_test extends \advanced_testcase {
         // Block wrappers carry the type with its own prefix; only the question boxes have the class lu-question.
         $this->assertStringContainsString('lu-type-question', $html);
         $this->assertSame(5, substr_count($html, 'class="lu-question"'));
+    }
+
+    /**
+     * Worksheets (cloze and word bank) are exported with one entry per field.
+     */
+    public function test_worksheets(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $unit = $this->getDataGenerator()->create_module('learningunit', ['course' => $course->id]);
+        $context = \context_module::instance($unit->cmid);
+        $manager = new content_manager($unit, $context);
+        $pageid = $manager->add_page('Sheets');
+        $cloze = $manager->add_block($pageid, block_types::WORKSHEET);
+        worksheet::save($manager, $context, $course, $cloze, [
+            'html' => '<p>[[!Vogel]] [[Nacht|~* # Owls]] [[#40]] [[Berlin|*Paris|Rom]]</p>',
+        ], 'Cloze');
+        $bank = $manager->add_block($pageid, block_types::WORKSHEET);
+        worksheet::save($manager, $context, $course, $bank, [
+            'html' => '<p>The [[sun]] is a [[star]].</p>',
+            'mode' => worksheet::MODE_WORDBANK,
+            'distractors' => ['planet'],
+        ], 'Bank');
+
+        $export = new scorm_export($unit, $context, $course);
+        $zipfile = $export->export();
+        $this->assertSame([], $export->get_unsupported_qtypes());
+        $dir = make_request_directory();
+        get_file_packer('application/zip')->extract_to_pathname($zipfile, $dir);
+        preg_match('#<script type="application/json" id="lu-data">(.*?)</script>#s', file_get_contents($dir . '/index.html'), $m);
+        $questions = array_values(json_decode($m[1], true)['questions']);
+        $this->assertSame(['multianswer', 'ddwtos'], array_column($questions, 'type'));
+
+        [$clozedata, $bankdata] = $questions;
+        $this->assertSame(4, substr_count($clozedata['text'], '[[LUGAP_'));
+        $this->assertSame(['text', 'text', 'number', 'select'], array_column($clozedata['gaps'], 'kind'));
+        $this->assertTrue($clozedata['gaps'][0]['usecase']);
+        $this->assertStringContainsString('Owls', implode(' ', array_column($clozedata['gaps'][1]['answers'], 'feedback')));
+        $number = $clozedata['gaps'][2]['answers'][0];
+        $this->assertSame([40.0, 40.0], [(float) $number['min'], (float) $number['max']]);
+        $this->assertSame(['Berlin', 'Paris', 'Rom'], array_column($clozedata['gaps'][3]['answers'], 'text'));
+
+        $this->assertSame(2, substr_count($bankdata['text'], '[[LUGAP_'));
+        $words = array_column($bankdata['words'], 'text');
+        $this->assertEqualsCanonicalizing(['sun', 'star', 'planet'], $words);
+        $this->assertSame('sun', $words[$bankdata['gaps'][0]['right']]);
+        $this->assertSame('star', $words[$bankdata['gaps'][1]['right']]);
     }
 
     /**

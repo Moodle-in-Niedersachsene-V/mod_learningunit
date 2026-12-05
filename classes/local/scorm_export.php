@@ -32,7 +32,16 @@ namespace mod_learningunit\local;
  */
 final class scorm_export {
     /** @var string[] Question types the player can show and check. */
-    public const SUPPORTED_QTYPES = ['truefalse', 'multichoice', 'shortanswer', 'numerical', 'match', 'gapfill'];
+    public const SUPPORTED_QTYPES = [
+        'truefalse',
+        'multichoice',
+        'shortanswer',
+        'numerical',
+        'match',
+        'gapfill',
+        'multianswer',
+        'ddwtos',
+    ];
 
     /** @var array Files to put into the package: path in the package => stored_file or [string content]. */
     private array $files = [];
@@ -396,6 +405,18 @@ final class scorm_export {
                 $questiontext .= ($index > 0 ? '[[LUGAP_' . $index . ']]' : '') . $fragment;
             }
         }
+        if ($qtype === 'multianswer') {
+            if (!self::cloze_supported($question)) {
+                return null;
+            }
+            $questiontext = preg_replace('/\{#(\d+)\}/', '[[LUGAP_$1]]', $questiontext);
+        }
+        if ($qtype === 'ddwtos') {
+            $questiontext = '';
+            foreach (array_values($question->textfragments) as $index => $fragment) {
+                $questiontext .= ($index > 0 ? '[[LUGAP_' . $index . ']]' : '') . $fragment;
+            }
+        }
         $data = [
             'type' => $qtype,
             'mark' => (float) $question->defaultmark,
@@ -492,6 +513,12 @@ final class scorm_export {
                 sort($options, SORT_NATURAL | SORT_FLAG_CASE);
                 $data['options'] = $options;
                 break;
+            case 'multianswer':
+                $data['gaps'] = self::cloze_gaps($question, $answerfeedback);
+                break;
+            case 'ddwtos':
+                [$data['words'], $data['gaps']] = self::wordbank_data($question);
+                break;
             case 'match':
                 $data['stems'] = [];
                 foreach ($question->stems as $stemid => $stem) {
@@ -510,6 +537,98 @@ final class scorm_export {
     }
 
     /**
+     * Whether the player can show every field of a cloze question.
+     *
+     * @param \question_definition $question Cloze question.
+     * @return bool
+     */
+    private static function cloze_supported(\question_definition $question): bool {
+        foreach ($question->subquestions as $subq) {
+            $supported = $subq instanceof \qtype_shortanswer_question
+                || $subq instanceof \qtype_numerical_question
+                || $subq instanceof \qtype_multichoice_single_question;
+            if (!$supported) {
+                return false;
+            }
+        }
+        return (bool) $question->subquestions;
+    }
+
+    /**
+     * Fields of a cloze question for the player, in the order of the placeholders.
+     *
+     * @param \question_definition $question Cloze question.
+     * @param callable $answerfeedback Turns the feedback of an answer into HTML.
+     * @return array
+     */
+    private static function cloze_gaps(\question_definition $question, callable $answerfeedback): array {
+        $gaps = [];
+        foreach ($question->subquestions as $index => $subq) {
+            $gap = ['n' => (int) $index, 'mark' => (float) $subq->defaultmark, 'answers' => []];
+            if ($subq instanceof \qtype_multichoice_single_question) {
+                $gap['kind'] = 'select';
+                foreach ($subq->answers as $answer) {
+                    $gap['answers'][] = [
+                        'text' => trim(html_to_text(format_string($answer->answer), 0, false)),
+                        'fraction' => (float) $answer->fraction,
+                        'feedback' => $answerfeedback($answer),
+                    ];
+                }
+            } else if ($subq instanceof \qtype_numerical_question) {
+                $gap['kind'] = 'number';
+                foreach ($subq->answers as $answer) {
+                    $entry = ['fraction' => (float) $answer->fraction, 'feedback' => $answerfeedback($answer)];
+                    if ((string) $answer->answer === '*') {
+                        $entry['any'] = true;
+                    } else {
+                        [$entry['min'], $entry['max']] = $answer->get_tolerance_interval();
+                    }
+                    $gap['answers'][] = $entry;
+                }
+            } else {
+                $gap['kind'] = 'text';
+                $gap['usecase'] = !empty($subq->usecase);
+                foreach ($subq->answers as $answer) {
+                    $gap['answers'][] = [
+                        'pattern' => (string) $answer->answer,
+                        'fraction' => (float) $answer->fraction,
+                        'feedback' => $answerfeedback($answer),
+                    ];
+                }
+            }
+            $gaps[] = $gap;
+        }
+        usort($gaps, fn(array $a, array $b): int => $a['n'] <=> $b['n']);
+        return $gaps;
+    }
+
+    /**
+     * Words and gaps of a drag and drop into text question for the player.
+     *
+     * @param \question_definition $question Drag and drop into text question.
+     * @return array Words (text, group, infinite) and gaps (group, right word index).
+     */
+    private static function wordbank_data(\question_definition $question): array {
+        $words = [];
+        $indexes = [];
+        foreach ($question->choices as $group => $choices) {
+            foreach ($choices as $no => $choice) {
+                $indexes[$group][$no] = count($words);
+                $words[] = [
+                    'text' => trim(html_to_text(format_string($choice->text), 0, false)),
+                    'group' => (int) $group,
+                    'infinite' => !empty($choice->infinite),
+                ];
+            }
+        }
+        $gaps = [];
+        foreach ($question->places as $place => $group) {
+            $gaps[] = ['group' => (int) $group, 'right' => $indexes[$group][$question->rightchoices[$place]] ?? -1];
+        }
+        return [$words, $gaps];
+    }
+
+    /**
      * Texts of the player in the language of the exporting user.
      *
      * @return array
@@ -517,7 +636,7 @@ final class scorm_export {
     private function player_strings(): array {
         $keys = ['scormcheck', 'scormcorrect', 'scormpartial', 'scormwrong', 'scormnext', 'scormprevious', 'scormend',
             'scormlocked', 'scormyouranswer', 'scormchoose', 'tableofcontents', 'scormscore', 'scormskipped', 'scormtrue',
-            'scormfalse', 'scormpageof', 'scormgap'];
+            'scormfalse', 'scormpageof', 'scormgap', 'scormwordbank', 'scormwordbankhint', 'worksheet:checkcase'];
         $strings = [];
         foreach ($keys as $key) {
             $strings[$key] = get_string($key, 'mod_learningunit');

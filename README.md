@@ -4,7 +4,7 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance runs through the Moodle AI subsystem
 (companion plugin `aiplacement_aiauthoring`). The unit works completely without AI.
 
-## Status: build 2026112235 (release 0.17.0, alpha) – stage 4 (worksheets and flashcards)
+## Status: build 2026112236 (release 0.18.0, alpha) – stage 4 (worksheets and flashcards)
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)
@@ -63,8 +63,10 @@ Teachers build units by hand; optional AI assistance runs through the Moodle AI 
   category of its question bank; optionally the navigation settings are taken over.
 - **SCORM 1.2 export** (editor button): one SCO with all pages (table of contents, columns, pictures, PeerTube
   and YouTube videos embedded, other videos as link) and a small player (`scorm/player.js`, `scorm/player.css`).
-  Questions of the types true/false, multiple choice, short answer, numerical, matching and gap fill
-  (`qtype_gapfill`, text fields or drop-down lists; drag and drop is shown as drop-down) are checked by the
+  Questions of the types true/false, multiple choice, short answer, numerical, matching, gap fill
+  (`qtype_gapfill`, text fields or drop-down lists; drag and drop is shown as drop-down), Cloze
+  (`qtype_multianswer` with short answer, numerical and drop-down fields) and drag and drop into text
+  (`qtype_ddwtos`, word bank) are checked by the
   player (one try); other types are listed before the download and left out. Navigation mode, "next page only
   after answering" and page rules work as in Moodle; skipped pages do not count. The package reports
   `cmi.core.score.raw` (0–100), `cmi.core.lesson_status` (completed at the end of the way) and keeps progress
@@ -97,7 +99,9 @@ and lower case when only the case is wrong.
 Teachers can **print** a worksheet (empty, with a name line and the word bank) or its **solution**; the browser
 saves it as PDF. With AI, **"Draft with AI"** puts fields into the current text or writes a new worksheet; the
 result is checked with the same rules before it is put into the editor. Worksheets have no files; pictures go into
-an image block. The SCORM player does not support worksheets yet.
+an image block. The SCORM player runs worksheets too: Cloze questions (short answer, numerical and drop-down
+fields) and drag and drop into text with a word bank (drag a word or click word and gap); after the check
+every field is marked green or red with its feedback.
 
 ## Flashcards
 

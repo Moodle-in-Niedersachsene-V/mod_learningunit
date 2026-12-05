@@ -611,3 +611,102 @@ figcaption,
     background: #e8f5ee;
     border-radius: 0.75rem;
 }
+
+/* Cloze and word bank: marks of each field. */
+.lu-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.lu-gapfield.lu-fieldright,
+.lu-dropgap.lu-fieldright {
+    background: #e8f5ee;
+    border-color: #198754;
+}
+
+.lu-gapfield.lu-fieldwrong,
+.lu-dropgap.lu-fieldwrong {
+    background: #fbeaec;
+    border-color: #dc3545;
+}
+
+.lu-fieldmark {
+    margin: 0 0.35rem 0 0.15rem;
+    font-weight: 700;
+}
+
+.lu-fieldmark.lu-fieldright {
+    color: #198754;
+}
+
+.lu-fieldmark.lu-fieldwrong {
+    color: #b02a37;
+}
+
+.lu-fieldfeedback {
+    margin-left: 0.25rem;
+    font-size: 0.9em;
+    font-style: italic;
+    font-weight: 400;
+}
+
+.lu-fieldfeedback p {
+    display: inline;
+    margin: 0;
+}
+
+/* Word bank. */
+.lu-wordbankhint {
+    margin: 0.5rem 0 0.25rem;
+    font-size: 0.85rem;
+    color: var(--lu-muted, #5f6b7a);
+}
+
+.lu-wordbank {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0.6rem;
+    margin-bottom: 0.75rem;
+    background: var(--lu-accent-soft, #eef6ff);
+    border-radius: 0.5rem;
+}
+
+.lu-word {
+    padding: 0.25rem 0.75rem;
+    font: inherit;
+    cursor: grab;
+    background: #fff;
+    border: 2px solid var(--lu-accent, #0f6cbf);
+    border-radius: 999px;
+}
+
+.lu-word[hidden] {
+    display: none;
+}
+
+.lu-word[aria-pressed="true"] {
+    color: #fff;
+    background: var(--lu-accent, #0f6cbf);
+}
+
+.lu-dropgap {
+    min-width: 6rem;
+    min-height: 1.9rem;
+    padding: 0.1rem 0.6rem;
+    margin: 0 0.15rem;
+    font: inherit;
+    vertical-align: baseline;
+    cursor: pointer;
+    background: #fff;
+    border: 2px dashed var(--lu-accent, #0f6cbf);
+    border-radius: 0.4rem;
+}
+
+.lu-dropgap.lu-filled {
+    border-style: solid;
+}

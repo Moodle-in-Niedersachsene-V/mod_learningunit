@@ -236,6 +236,110 @@
         }
     };
 
+    // Same wildcard rule as qtype_shortanswer: * stands for any text.
+    var wildcardMatches = function(pattern, value, usecase) {
+        var regex = '^' + pattern.split('*').map(escapeRegExp).join('.*') + '$';
+        return new RegExp(regex, usecase ? 'u' : 'iu').test(value);
+    };
+
+    // Result of one field of a cloze question (qtype_multianswer): fraction and feedback.
+    var clozeField = function(gap, value) {
+        var match = null;
+        if (value === '' || value === null || value === undefined) {
+            return {f: 0, fb: ''};
+        }
+        if (gap.kind === 'select') {
+            match = gap.answers[parseInt(value, 10)] || null;
+        } else if (gap.kind === 'number') {
+            var number = parseFloat(String(value).replace(',', '.'));
+            match = gap.answers.filter(function(answer) {
+                return answer.any || (!isNaN(number) && number >= answer.min && number <= answer.max);
+            })[0] || null;
+        } else {
+            match = gap.answers.filter(function(answer) {
+                return wildcardMatches(answer.pattern, value, gap.usecase);
+            })[0] || null;
+            if (gap.usecase && (!match || match.fraction < 1)) {
+                var caseonly = gap.answers.some(function(answer) {
+                    return answer.fraction >= 1 && wildcardMatches(answer.pattern, value, false);
+                });
+                if (caseonly) {
+                    return {f: match ? match.fraction : 0, fb: '', hint: str['worksheet:checkcase']};
+                }
+            }
+        }
+        return match ? {f: match.fraction, fb: match.feedback} : {f: 0, fb: ''};
+    };
+
+    // Results of all fields of a cloze or word bank question for the given response.
+    var fieldResults = function(q, response) {
+        return q.gaps.map(function(gap, index) {
+            var value = response[index];
+            if (q.type === 'ddwtos') {
+                return {f: value !== null && value !== undefined && value === gap.right ? 1 : 0, fb: ''};
+            }
+            return clozeField(gap, value);
+        });
+    };
+
+    // Marks every field green or red and shows its feedback after it.
+    var markFields = function(q, box, response) {
+        var results = fieldResults(q, response);
+        box.querySelectorAll('[data-field]').forEach(function(field) {
+            var result = results[parseInt(field.getAttribute('data-field'), 10)];
+            if (!result) {
+                return;
+            }
+            var right = result.f >= 0.99999;
+            field.classList.add(right ? 'lu-fieldright' : 'lu-fieldwrong');
+            var mark = element('span', {'class': 'lu-fieldmark ' + (right ? 'lu-fieldright' : 'lu-fieldwrong')});
+            var icon = element('span', {'aria-hidden': 'true'});
+            icon.textContent = right ? '\u2713' : '\u2717';
+            mark.appendChild(icon);
+            var label = element('span', {'class': 'lu-sr'});
+            label.textContent = right ? str.scormcorrect : str.scormwrong;
+            mark.appendChild(label);
+            if (result.fb) {
+                mark.appendChild(element('span', {'class': 'lu-fieldfeedback'}, result.fb));
+            } else if (result.hint) {
+                var hint = element('span', {'class': 'lu-fieldfeedback'});
+                hint.textContent = result.hint;
+                mark.appendChild(hint);
+            }
+            field.parentNode.insertBefore(mark, field.nextSibling);
+        });
+    };
+
+    // Cloze and word bank: the response is one value per field; fields are weighted with their marks.
+    var gradeFields = function(q, box) {
+        var values = [];
+        var any = false;
+        box.querySelectorAll('[data-field]').forEach(function(field) {
+            var value;
+            if (q.type === 'ddwtos') {
+                var word = field.getAttribute('data-word');
+                value = word === null || word === '' ? null : parseInt(word, 10);
+            } else {
+                value = field.value.trim();
+            }
+            values[parseInt(field.getAttribute('data-field'), 10)] = value;
+            if (value !== null && value !== '') {
+                any = true;
+            }
+        });
+        if (!any) {
+            return null;
+        }
+        var total = 0;
+        var weights = 0;
+        fieldResults(q, values).forEach(function(result, index) {
+            var weight = q.type === 'ddwtos' ? 1 : (q.gaps[index].mark || 1);
+            total += weight * result.f;
+            weights += weight;
+        });
+        return {f: weights ? Math.max(0, Math.min(1, total / weights)) : 0, r: values, fb: ''};
+    };
+
     var grade = function(q, box) {
         var feedback = '';
         var fraction = 0;
@@ -309,6 +413,8 @@
                 }
             });
             fraction = q.gaps.length ? correct / q.gaps.length : 0;
+        } else if (q.type === 'multianswer' || q.type === 'ddwtos') {
+            return gradeFields(q, box);
         } else if (q.type === 'match') {
             var right = 0;
             response = [];
@@ -341,6 +447,9 @@
         out.className = 'lu-feedback ' + cls;
         out.innerHTML = '<strong></strong>' + (result.fb || '') + (q.general || '');
         out.querySelector('strong').textContent = verdict;
+        if ((q.type === 'multianswer' || q.type === 'ddwtos') && !box.querySelector('.lu-fieldmark')) {
+            markFields(q, box, result.r);
+        }
     };
 
     var restore = function(q, box, result) {
@@ -358,9 +467,180 @@
             box.querySelectorAll('.lu-gapfield').forEach(function(field, index) {
                 field.value = result.r[index] || '';
             });
+        } else if (q.type === 'multianswer') {
+            box.querySelectorAll('[data-field]').forEach(function(field) {
+                var value = result.r[parseInt(field.getAttribute('data-field'), 10)];
+                field.value = value === null || value === undefined ? '' : value;
+            });
+        } else if (q.type === 'ddwtos') {
+            box.querySelectorAll('[data-field]').forEach(function(field) {
+                var value = result.r[parseInt(field.getAttribute('data-field'), 10)];
+                if (value !== null && value !== undefined && q.words[value]) {
+                    placeWord(q, box, field, value);
+                }
+            });
         } else {
             box.querySelector('input').value = result.r;
         }
+    };
+
+    // Fields of a cloze question: text input, number input or drop-down list.
+    var renderCloze = function(q, qkey, text) {
+        text.innerHTML = q.text.replace(/\[\[LUGAP_(\d+)\]\]/g, '<span class="lu-gap" data-gap="$1"></span>');
+        text.querySelectorAll('.lu-gap').forEach(function(span) {
+            var number = parseInt(span.getAttribute('data-gap'), 10);
+            var index = -1;
+            q.gaps.forEach(function(gap, position) {
+                if (gap.n === number) {
+                    index = position;
+                }
+            });
+            if (index < 0) {
+                return;
+            }
+            var gap = q.gaps[index];
+            var label = str.scormgap.replace('{$a}', String(index + 1));
+            var field;
+            if (gap.kind === 'select') {
+                field = element('select', {'class': 'lu-gapfield', name: 'lu-' + qkey + '-' + index, 'aria-label': label});
+                field.appendChild(element('option', {value: ''}));
+                gap.answers.forEach(function(answer, position) {
+                    var option = element('option', {value: String(position)});
+                    option.textContent = answer.text;
+                    field.appendChild(option);
+                });
+            } else {
+                var longest = 4;
+                gap.answers.forEach(function(answer) {
+                    if (answer.fraction >= 1 && answer.pattern) {
+                        longest = Math.max(longest, answer.pattern.length + 2);
+                    }
+                });
+                field = element('input', {
+                    type: 'text',
+                    'class': 'lu-gapfield',
+                    name: 'lu-' + qkey + '-' + index,
+                    size: String(Math.min(30, longest)),
+                    autocomplete: 'off',
+                    inputmode: gap.kind === 'number' ? 'decimal' : 'text',
+                    'aria-label': label
+                });
+            }
+            field.setAttribute('data-field', String(index));
+            span.appendChild(field);
+        });
+    };
+
+    // Puts a word of the word bank into a gap; a word that is not reusable leaves the bank.
+    var placeWord = function(q, box, gap, index) {
+        var old = gap.getAttribute('data-word');
+        if (old !== null && old !== '') {
+            var back = box.querySelector('.lu-word[data-word="' + old + '"]');
+            if (back) {
+                back.hidden = false;
+            }
+        }
+        if (index === null) {
+            gap.removeAttribute('data-word');
+            gap.textContent = '\u00a0';
+            gap.classList.remove('lu-filled');
+            return;
+        }
+        gap.setAttribute('data-word', String(index));
+        gap.textContent = q.words[index].text;
+        gap.classList.add('lu-filled');
+        if (!q.words[index].infinite) {
+            var chip = box.querySelector('.lu-word[data-word="' + index + '"]');
+            if (chip) {
+                chip.hidden = true;
+            }
+        }
+    };
+
+    // Word bank: drag a word into a gap, or click a word and then a gap. Clicking a filled gap empties it.
+    var renderWordbank = function(q, qkey, box, text) {
+        var selected = null;
+        var bank = element('div', {'class': 'lu-wordbank', role: 'group', 'aria-label': str.scormwordbank});
+        var hint = element('p', {'class': 'lu-wordbankhint'});
+        hint.textContent = str.scormwordbankhint;
+        var order = q.words.map(function(word, index) {
+            return index;
+        }).sort(function(a, b) {
+            return q.words[a].text.localeCompare(q.words[b].text);
+        });
+        var select = function(chip) {
+            box.querySelectorAll('.lu-word').forEach(function(other) {
+                other.setAttribute('aria-pressed', other === chip ? 'true' : 'false');
+            });
+            selected = chip ? parseInt(chip.getAttribute('data-word'), 10) : null;
+        };
+        var finished = function() {
+            return isFinished(qkey);
+        };
+        order.forEach(function(index) {
+            var chip = element('button', {
+                type: 'button',
+                'class': 'lu-word',
+                draggable: 'true',
+                'data-word': String(index),
+                'aria-pressed': 'false'
+            });
+            chip.textContent = q.words[index].text;
+            chip.addEventListener('click', function() {
+                if (!finished()) {
+                    select(selected === index ? null : chip);
+                }
+            });
+            chip.addEventListener('dragstart', function(event) {
+                event.dataTransfer.setData('text/plain', String(index));
+                event.dataTransfer.effectAllowed = 'copyMove';
+            });
+            bank.appendChild(chip);
+        });
+        text.innerHTML = q.text.replace(/\[\[LUGAP_(\d+)\]\]/g, '<span class="lu-gap" data-gap="$1"></span>');
+        text.querySelectorAll('.lu-gap').forEach(function(span) {
+            var index = parseInt(span.getAttribute('data-gap'), 10) - 1;
+            if (!q.gaps[index]) {
+                return;
+            }
+            var gap = element('button', {
+                type: 'button',
+                'class': 'lu-dropgap',
+                'data-field': String(index),
+                'aria-label': str.scormgap.replace('{$a}', String(index + 1))
+            });
+            gap.textContent = '\u00a0';
+            var fits = function(word) {
+                return q.words[word] && q.words[word].group === q.gaps[index].group;
+            };
+            gap.addEventListener('click', function() {
+                if (finished()) {
+                    return;
+                }
+                if (selected !== null && fits(selected)) {
+                    placeWord(q, box, gap, selected);
+                    select(null);
+                } else if (gap.getAttribute('data-word') !== null) {
+                    placeWord(q, box, gap, null);
+                }
+            });
+            gap.addEventListener('dragover', function(event) {
+                if (!finished()) {
+                    event.preventDefault();
+                }
+            });
+            gap.addEventListener('drop', function(event) {
+                event.preventDefault();
+                var word = parseInt(event.dataTransfer.getData('text/plain'), 10);
+                if (!finished() && !isNaN(word) && fits(word)) {
+                    placeWord(q, box, gap, word);
+                    select(null);
+                }
+            });
+            span.appendChild(gap);
+        });
+        box.appendChild(hint);
+        box.appendChild(bank);
     };
 
     var renderQuestion = function(box) {
@@ -397,6 +677,12 @@
                 }
                 span.appendChild(field);
             });
+        }
+        if (q.type === 'multianswer') {
+            renderCloze(q, qkey, text);
+        }
+        if (q.type === 'ddwtos') {
+            renderWordbank(q, qkey, box, text);
         }
         box.appendChild(text);
         var answers = element('div', {'class': 'lu-answers'});
