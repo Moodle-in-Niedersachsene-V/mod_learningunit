@@ -48,6 +48,23 @@ class ai_text_form extends \moodleform {
 
         $mform->addElement('header', 'aiheader', get_string('ai:textheading', 'mod_learningunit', block_types::get_name($type)));
         $isworksheet = $type === block_types::WORKSHEET;
+        if ($type === block_types::FLASHCARDS) {
+            ai_form_helper::add_request($mform, 'ai:flashcardsrequest');
+            $counts = [];
+            foreach ([5, 10, 15, 20, 30] as $count) {
+                $counts[$count] = $count;
+            }
+            $mform->addElement('select', 'count', get_string('ai:flashcardscount', 'mod_learningunit'), $counts);
+            $mform->setDefault('count', 10);
+            if (!empty($this->_customdata['hasexisting'])) {
+                $mform->addElement('advcheckbox', 'keep', get_string('ai:flashcardskeep', 'mod_learningunit'));
+                $mform->addHelpButton('keep', 'ai:flashcardskeep', 'mod_learningunit');
+                $mform->setDefault('keep', 1);
+            }
+            ai_form_helper::add_audience_and_material($mform);
+            $this->add_action_buttons(true, get_string('ai:createdraft', 'mod_learningunit'));
+            return;
+        }
         ai_form_helper::add_request($mform, $isworksheet ? 'ai:worksheetrequest' : 'ai:textrequest');
 
         if (!empty($this->_customdata['hasexisting'])) {

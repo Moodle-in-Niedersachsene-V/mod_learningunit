@@ -4,7 +4,7 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance runs through the Moodle AI subsystem
 (companion plugin `aiplacement_aiauthoring`). The unit works completely without AI.
 
-## Status: build 2026112233 (release 0.16.0, alpha) – stage 2 (AI assistance)
+## Status: build 2026112235 (release 0.17.0, alpha) – stage 4 (worksheets and flashcards)
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)
@@ -99,6 +99,24 @@ saves it as PDF. With AI, **"Draft with AI"** puts fields into the current text 
 result is checked with the same rules before it is put into the editor. Worksheets have no files; pictures go into
 an image block. The SCORM player does not support worksheets yet.
 
+## Flashcards
+
+Block type *Flashcards*: one card per line, front and back separated by a semicolon or a tab (rows of a
+two-column table can be pasted). Up to 100 cards, each side plain text with up to 300 characters; course
+filters (for example formulas) are applied in Moodle. Option *Shuffle cards* (default on).
+
+Learners see one card, turn it over (click on the card or button *Turn over*) and choose *Knew it* or *Not
+yet*. Cards they did not know come again at the end of the round. At the end they can start again with all
+cards or only with the difficult ones. Nothing is stored or graded (no Leitner boxes yet). Without
+JavaScript the cards are a list of `<details>` elements to unfold. The script `scorm/flashcards.js` is plain
+JavaScript without AMD and is used in Moodle and in the SCORM player alike; the cards are part of the
+`.lu.zip` export.
+
+**Flashcards with AI**: topic, number of new cards (5 to 30), target group, page texts as material and the
+option to keep the existing cards (their fronts are sent so that the AI does not repeat them). The AI returns
+lines "front ; back"; numbering and other lines are dropped and every card is checked like a typed line. The
+cards are put into the form and only saved with the block.
+
 ## AI assistance (optional)
 
 Only shown when `aiplacement_aiauthoring` is installed and enabled, a provider offers the action and the
@@ -157,6 +175,8 @@ Copy the folder `learningunit` to `mod/` (Moodle 5.1 and later: `public/mod/`) a
 - Block content is printed with `format_text()`; files are served only to users who may view the unit.
 - Settings of image and video blocks are stored as JSON, cleaned with `PARAM_TEXT` and printed with `s()`;
   video links must be absolute `http`/`https` URLs.
+- Flashcards are stored as JSON with plain text (`PARAM_TEXT`), escaped with `s()` before the course filters
+  run; the strings for the script are passed in an escaped data attribute.
 - AI: no provider is called directly; all checks (placement, capability, action, provider, course/activity
   setting, AI policy) are done by `aiplacement_aiauthoring`. AI answers are untrusted: text is reduced to an
   allow-list of tags without attributes and passed through `clean_text()`; questions are plain text, escaped

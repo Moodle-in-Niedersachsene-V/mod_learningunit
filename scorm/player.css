@@ -527,3 +527,87 @@ figcaption,
 [hidden] {
     display: none;
 }
+
+/* Flashcards. */
+.lu-flashcards .lu-fc-list {
+    padding-left: 1.25rem;
+}
+
+.lu-flashcards .lu-fc-front {
+    cursor: pointer;
+}
+
+.lu-flashcards .lu-fc-status,
+.lu-flashcards .lu-fc-hint,
+.lu-flashcards .lu-fc-label {
+    font-size: 0.85rem;
+    color: var(--lu-muted, #5f6b7a);
+}
+
+.lu-flashcards .lu-fc-status {
+    margin-bottom: 0.5rem;
+}
+
+.lu-flashcards .lu-fc-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 11rem;
+    padding: 1.5rem;
+    font-size: 1.35rem;
+    text-align: center;
+    cursor: pointer;
+    background: #fff;
+    border: 2px solid #c9d3e0;
+    border-radius: 0.75rem;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.lu-flashcards .lu-fc-card.lu-fc-flipped {
+    background: var(--lu-accent-soft, #eef6ff);
+    border-color: var(--lu-accent, #6ea8fe);
+}
+
+.lu-flashcards .lu-fc-label {
+    margin-bottom: 0.5rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.lu-flashcards .lu-fc-hint {
+    margin-top: 0.4rem;
+}
+
+.lu-flashcards .lu-fc-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.lu-flashcards button {
+    padding: 0.5rem 1.2rem;
+    font: inherit;
+    font-weight: 600;
+    color: #fff;
+    cursor: pointer;
+    background: var(--lu-accent);
+    border: 0;
+    border-radius: 999px;
+}
+
+.lu-flashcards button.btn-secondary {
+    color: var(--lu-accent);
+    background: var(--lu-surface, #fff);
+    box-shadow: inset 0 0 0 2px var(--lu-accent);
+}
+
+.lu-flashcards button.btn-success {
+    background: #198754;
+}
+
+.lu-flashcards .lu-fc-done {
+    padding: 1rem;
+    background: #e8f5ee;
+    border-radius: 0.75rem;
+}

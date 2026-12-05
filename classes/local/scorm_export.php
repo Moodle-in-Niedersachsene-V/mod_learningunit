@@ -126,6 +126,7 @@ final class scorm_export {
         $this->files['imsmanifest.xml'] = [$this->manifest_xml($data['title'])];
         $this->files['player.js'] = [(string) file_get_contents($CFG->dirroot . '/mod/learningunit/scorm/player.js')];
         $this->files['player.css'] = [(string) file_get_contents($CFG->dirroot . '/mod/learningunit/scorm/player.css')];
+        $this->files['flashcards.js'] = [(string) file_get_contents($CFG->dirroot . '/mod/learningunit/scorm/flashcards.js')];
 
         $zipfile = make_request_directory() . '/scorm.zip';
         if (!get_file_packer('application/zip')->archive_to_pathname($this->files, $zipfile)) {
@@ -195,6 +196,10 @@ final class scorm_export {
         }
         if ($block->type === block_types::VIDEO) {
             return [$this->render_video($block), null];
+        }
+        if ($block->type === block_types::FLASHCARDS) {
+            // Plain text of the cards, escaped; Moodle filters are not available in the package.
+            return [flashcards::render((string) $block->content, fn(string $text): string => s($text)), null];
         }
         $html = $this->text_html((string) $block->content, (int) $block->contentformat, 'files/' . $blockkey . '/');
         if ($block->type === block_types::NOTE) {
@@ -550,7 +555,7 @@ final class scorm_export {
             . '<span class="lu-status" aria-live="polite"></span><button type="button" class="lu-next"></button></div>'
             . '</main></div></div>'
             . '<script type="application/json" id="lu-data">' . $json . '</script>'
-            . '<script src="player.js"></script></body></html>';
+            . '<script src="player.js"></script><script src="flashcards.js"></script></body></html>';
     }
 
     /**
@@ -567,7 +572,8 @@ final class scorm_export {
                 $files .= '      <file href="' . htmlspecialchars($path, ENT_XML1 | ENT_QUOTES, 'UTF-8') . '"/>' . "\n";
             }
         }
-        $files .= '      <file href="player.js"/>' . "\n" . '      <file href="player.css"/>' . "\n";
+        $files .= '      <file href="player.js"/>' . "\n" . '      <file href="player.css"/>' . "\n"
+            . '      <file href="flashcards.js"/>' . "\n";
         $identifier = 'LU-' . $this->unit->id . '-' . time();
         return '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
             . '<manifest identifier="' . $identifier . '" version="1.0"'

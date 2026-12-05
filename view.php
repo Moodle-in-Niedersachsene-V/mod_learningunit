@@ -25,6 +25,7 @@
 require(__DIR__ . '/../../config.php');
 
 use mod_learningunit\local\attempt_manager;
+use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
 use mod_learningunit\local\navigation;
 use mod_learningunit\local\progress;
@@ -134,11 +135,15 @@ if ($isnewview && $completion->is_enabled($cm) && ($unit->completionallpages || 
 // Table of contents after this view and the answers have been saved.
 $navigation = navigation::for_user($unit, $context, $USER->id, $canmanage, $canattempt);
 
+$pageblocks = $manager->get_blocks($page->id);
+if (in_array(block_types::FLASHCARDS, array_column($pageblocks, 'type'), true)) {
+    $PAGE->requires->js(new moodle_url('/mod/learningunit/scorm/flashcards.js'));
+}
 $renderable = new view_page(
     $cm,
     $pages,
     $page,
-    $manager->get_blocks($page->id),
+    $pageblocks,
     $progress->get_viewed_pageids($USER->id),
     $canmanage,
     $questionhtml,

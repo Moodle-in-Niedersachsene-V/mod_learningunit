@@ -90,3 +90,64 @@
 .mod-learningunit-view .que .mod-learningunit-fieldfeedback.mod-learningunit-fieldincorrect {
     color: #842029;
 }
+
+.mod-learningunit-view .lu-flashcards .lu-fc-list {
+    padding-left: 1.25rem;
+}
+
+.mod-learningunit-view .lu-flashcards .lu-fc-front {
+    cursor: pointer;
+}
+
+.mod-learningunit-view .lu-flashcards .lu-fc-status {
+    margin-bottom: 0.5rem;
+    font-size: 0.9rem;
+    color: #5f6b7a;
+}
+
+.mod-learningunit-view .lu-flashcards .lu-fc-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 11rem;
+    padding: 1.5rem;
+    font-size: 1.35rem;
+    text-align: center;
+    cursor: pointer;
+    background-color: #fff;
+    border: 2px solid #c9d3e0;
+    border-radius: 0.75rem;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.mod-learningunit-view .lu-flashcards .lu-fc-card.lu-fc-flipped {
+    background-color: #eef6ff;
+    border-color: #6ea8fe;
+}
+
+.mod-learningunit-view .lu-flashcards .lu-fc-label {
+    margin-bottom: 0.5rem;
+    font-size: 0.8rem;
+    color: #5f6b7a;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.mod-learningunit-view .lu-flashcards .lu-fc-hint {
+    margin-top: 0.4rem;
+    font-size: 0.85rem;
+    color: #5f6b7a;
+}
+
+.mod-learningunit-view .lu-flashcards .lu-fc-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.mod-learningunit-view .lu-flashcards .lu-fc-done {
+    padding: 1rem;
+    background-color: #e8f5ee;
+    border-radius: 0.75rem;
+}

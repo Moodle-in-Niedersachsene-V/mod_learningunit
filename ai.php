@@ -36,6 +36,7 @@ use mod_learningunit\form\ai_text_form;
 use mod_learningunit\local\ai_assistant;
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
+use mod_learningunit\local\flashcards;
 use mod_learningunit\local\worksheet;
 
 $id = required_param('id', PARAM_INT);
@@ -66,7 +67,7 @@ if ($blockid) {
     }
     $type = $block->type;
 }
-if ($mode === 'text' && !block_types::is_text($type) && $type !== block_types::WORKSHEET) {
+if ($mode === 'text' && !block_types::is_text($type) && !in_array($type, [block_types::WORKSHEET, block_types::FLASHCARDS], true)) {
     throw new moodle_exception('error:invalidblocktype', 'mod_learningunit');
 }
 if ($mode === 'image' || $mode === 'svg') {
@@ -139,6 +140,43 @@ function mod_learningunit_ai_page(moodleform $form, string $error = ''): void {
     $form->display();
     echo $OUTPUT->footer();
     exit;
+}
+
+if ($mode === 'text' && $type === block_types::FLASHCARDS) {
+    $existingcards = flashcards::decode($block ? (string) $block->content : '')['cards'];
+    $form = new ai_text_form($url, ['type' => $type, 'hasexisting' => !empty($existingcards)]);
+    $form->set_data(['id' => $cm->id, 'pageid' => $pageid, 'blockid' => $blockid]);
+    if ($form->is_cancelled()) {
+        redirect($returnurl);
+    }
+    $error = '';
+    if ($data = $form->get_data()) {
+        try {
+            $keep = !empty($data->keep) ? $existingcards : [];
+            $prompt = ai_assistant::build_flashcards_prompt(
+                ai_assistant::clean_request($data->request),
+                (int) $data->count,
+                (string) $data->audience,
+                !empty($data->usepage) ? ai_assistant::page_material($manager, $pageid, $blockid) : '',
+                array_column($keep, 'front'),
+            );
+            $cards = ai_assistant::parse_flashcards(ai_assistant::generate_text($context, $prompt));
+            if (!$cards) {
+                throw new moodle_exception('ai:invalidflashcards', 'mod_learningunit');
+            }
+            $cards = array_slice(array_merge($keep, $cards), 0, flashcards::MAX_CARDS);
+            ai_assistant::store_draft($cm->id, 'text', [
+                'html' => flashcards::format_list($cards),
+                'pageid' => $pageid,
+                'blockid' => $blockid,
+                'type' => $type,
+            ]);
+            redirect(new moodle_url($blockurl, ['aidraft' => 1]));
+        } catch (moodle_exception $e) {
+            $error = $e->getMessage();
+        }
+    }
+    mod_learningunit_ai_page($form, $error);
 }
 
 if ($mode === 'text') {

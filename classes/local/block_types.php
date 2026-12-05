@@ -19,7 +19,7 @@ namespace mod_learningunit\local;
 /**
  * The block types a page can contain.
  *
- * Text, note, image, video and question.
+ * Text, note, image, video, question, worksheet and flashcards.
  *
  * @package    mod_learningunit
  * @copyright  2026 Moodle in Niedersachsen e. V.
@@ -44,13 +44,16 @@ final class block_types {
     /** @var string Worksheet: text with fields that are checked like a Cloze question. */
     public const WORKSHEET = 'worksheet';
 
+    /** @var string Flashcards with front and back that learners turn over. */
+    public const FLASHCARDS = 'flashcards';
+
     /**
      * All block types available in this version.
      *
      * @return string[]
      */
     public static function all(): array {
-        return [self::TEXT, self::NOTE, self::IMAGE, self::VIDEO, self::QUESTION, self::WORKSHEET];
+        return [self::TEXT, self::NOTE, self::IMAGE, self::VIDEO, self::QUESTION, self::WORKSHEET, self::FLASHCARDS];
     }
 
     /**

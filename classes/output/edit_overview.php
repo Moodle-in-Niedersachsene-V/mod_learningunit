@@ -19,6 +19,7 @@ namespace mod_learningunit\output;
 use mod_learningunit\local\block_layout;
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
+use mod_learningunit\local\flashcards;
 use mod_learningunit\local\media_block;
 use mod_learningunit\local\page_rules;
 use mod_learningunit\local\question_blocks;
@@ -81,6 +82,8 @@ final class edit_overview implements \renderable, \templatable {
                     if (!$questionblocks->get_entryid((int) $block->id)) {
                         $warnings[] = ['text' => get_string('worksheet:noquestion', 'mod_learningunit'), 'help' => ''];
                     }
+                } else if ($block->type === block_types::FLASHCARDS) {
+                    $preview = shorten_text(flashcards::preview((string) $block->content), 160);
                 } else if (block_types::is_media($block->type)) {
                     $preview = shorten_text(media_block::preview($context, $block), 160);
                     foreach (media_block::get_warnings($context, $block) as $key) {

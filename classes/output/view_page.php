@@ -19,6 +19,7 @@ namespace mod_learningunit\output;
 use mod_learningunit\local\block_layout;
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
+use mod_learningunit\local\flashcards;
 use mod_learningunit\local\media_block;
 use mod_learningunit\local\navigation;
 use mod_learningunit\local\page_rules;
@@ -98,6 +99,13 @@ final class view_page implements \renderable, \templatable {
                     continue;
                 }
                 $blocks[] = ['isquestion' => true, 'html' => $html, 'width' => block_layout::clean($block->width)];
+                continue;
+            }
+            if ($block->type === block_types::FLASHCARDS) {
+                $html = flashcards::render((string) $block->content, flashcards::moodle_formatter($context));
+                if ($html !== '') {
+                    $blocks[] = ['isflashcards' => true, 'html' => $html, 'width' => block_layout::clean($block->width)];
+                }
                 continue;
             }
             if (block_types::is_media($block->type)) {

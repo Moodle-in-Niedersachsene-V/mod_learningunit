@@ -25,6 +25,7 @@
 require(__DIR__ . '/../../config.php');
 
 use mod_learningunit\form\block_form;
+use mod_learningunit\form\flashcards_block_form;
 use mod_learningunit\form\image_block_form;
 use mod_learningunit\form\question_block_form;
 use mod_learningunit\form\video_block_form;
@@ -34,6 +35,7 @@ use mod_learningunit\local\block_layout;
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
 use mod_learningunit\local\editor_options;
+use mod_learningunit\local\flashcards;
 use mod_learningunit\local\media_block;
 use mod_learningunit\local\question_blocks;
 use mod_learningunit\local\worksheet;
@@ -183,6 +185,46 @@ if ($type === block_types::WORKSHEET) {
     echo $OUTPUT->header();
     if ($draftinserted) {
         echo $OUTPUT->notification(get_string('ai:draftinserted', 'mod_learningunit'), 'info');
+    }
+    echo mod_learningunit_ai_button('text', ai_assistant::text_available($context), $aiparams);
+    $form->display();
+    echo $OUTPUT->footer();
+    exit;
+}
+
+if ($type === block_types::FLASHCARDS) {
+    $deck = flashcards::decode((string) ($block->content ?? ''));
+    $list = flashcards::format_list($deck['cards']);
+    // Cards created on ai.php are put into the form; they are saved with the form.
+    $carddraft = $aidraft ? ai_assistant::get_draft($cm->id, 'text') : null;
+    $draftinserted = $carddraft && (int) $carddraft['pageid'] === $pageid && (int) $carddraft['blockid'] === $blockid
+        && $carddraft['type'] === $type;
+    if ($draftinserted) {
+        $list = $carddraft['html'];
+        ai_assistant::clear_draft($cm->id, 'text');
+    }
+    $form = new flashcards_block_form($url);
+    $form->set_data([
+        'id' => $cm->id,
+        'pageid' => $pageid,
+        'blockid' => $blockid,
+        'width' => $block->width ?? block_layout::FULL,
+        'cards' => $list,
+        'shuffle' => $block ? (int) $deck['shuffle'] : 1,
+    ]);
+    if ($form->is_cancelled()) {
+        redirect($returnurl);
+    }
+    if ($data = $form->get_data()) {
+        $cards = flashcards::parse_list((string) $data->cards)['cards'];
+        $savedid = $blockid ?: $manager->add_block($pageid, block_types::FLASHCARDS);
+        $manager->update_block($savedid, flashcards::encode($cards, !empty($data->shuffle)), FORMAT_PLAIN);
+        $manager->set_block_width($savedid, (int) $data->width);
+        redirect($returnurl);
+    }
+    echo $OUTPUT->header();
+    if ($draftinserted) {
+        echo $OUTPUT->notification(get_string('flashcards:draftinserted', 'mod_learningunit'), 'info');
     }
     echo mod_learningunit_ai_button('text', ai_assistant::text_available($context), $aiparams);
     $form->display();
