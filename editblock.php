@@ -138,24 +138,39 @@ if ($type === block_types::QUESTION) {
 if ($type === block_types::WORKSHEET) {
     // Worksheets have no files: the text becomes a question, whose files would live elsewhere.
     $editoroptions = ['maxfiles' => 0, 'noclean' => false, 'context' => $context, 'subdirs' => false];
+    $sheet = worksheet::decode((string) ($block->content ?? ''));
+    // A text created on ai.php is put into the editor; it is saved with the form.
+    $textdraft = $aidraft ? ai_assistant::get_draft($cm->id, 'text') : null;
+    $draftinserted = $textdraft && (int) $textdraft['pageid'] === $pageid && (int) $textdraft['blockid'] === $blockid
+        && $textdraft['type'] === $type;
+    if ($draftinserted) {
+        $sheet['html'] = $textdraft['html'];
+        ai_assistant::clear_draft($cm->id, 'text');
+    }
     $form = new worksheet_block_form($url, ['editoroptions' => $editoroptions]);
     $form->set_data([
         'id' => $cm->id,
         'pageid' => $pageid,
         'blockid' => $blockid,
         'width' => $block->width ?? block_layout::FULL,
-        'content_editor' => ['text' => $block->content ?? '', 'format' => FORMAT_HTML],
+        'content_editor' => ['text' => $sheet['html'], 'format' => FORMAT_HTML],
+        'mode' => $sheet['mode'],
+        'distractors' => implode("\n", $sheet['distractors']),
     ]);
     if ($form->is_cancelled()) {
         redirect($returnurl);
     }
     if ($data = $form->get_data()) {
-        $html = clean_text((string) $data->content_editor['text'], FORMAT_HTML);
+        $newsheet = [
+            'html' => clean_text((string) $data->content_editor['text'], FORMAT_HTML),
+            'mode' => (string) $data->mode,
+            'distractors' => worksheet::clean_distractors((string) ($data->distractors ?? '')),
+        ];
         $savedid = $blockid ?: $manager->add_block($pageid, block_types::WORKSHEET);
         $page = $manager->get_page($pageid);
         $name = get_string('blocktype_worksheet', 'mod_learningunit') . ': ' . format_string($page->title);
         try {
-            worksheet::save($manager, $context, $course, $savedid, $html, $name);
+            worksheet::save($manager, $context, $course, $savedid, $newsheet, $name);
         } catch (moodle_exception $e) {
             if (!$blockid) {
                 $manager->delete_block($savedid);
@@ -166,6 +181,10 @@ if ($type === block_types::WORKSHEET) {
         redirect($returnurl);
     }
     echo $OUTPUT->header();
+    if ($draftinserted) {
+        echo $OUTPUT->notification(get_string('ai:draftinserted', 'mod_learningunit'), 'info');
+    }
+    echo mod_learningunit_ai_button('text', ai_assistant::text_available($context), $aiparams);
     $form->display();
     echo $OUTPUT->footer();
     exit;

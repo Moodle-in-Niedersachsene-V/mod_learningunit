@@ -59,6 +59,7 @@ $string['ai:importselected'] = 'Add selected questions';
 $string['ai:invalidquestions'] = 'The answer of the AI contained no usable questions. Please try again, for example with fewer questions.';
 $string['ai:invalidsvg'] = 'The answer of the AI contained no usable SVG graphic. Please try again, for example with a simpler description.';
 $string['ai:invalidtext'] = 'The answer of the AI contained no usable text. Please try again.';
+$string['ai:invalidworksheet'] = 'The AI did not create valid fields: {$a} Please try again or correct the fields yourself.';
 $string['ai:keepbroken'] = 'Add broken STACK questions to the page as well';
 $string['ai:keepbroken_help'] = 'STACK checks every question with the computer algebra system Maxima. If Maxima is not available on this site, every STACK question is marked as broken. With this option the questions are added to the page anyway, for example to export the learning unit to a site with Maxima. On export the mark is removed; the target site checks the questions again. Learners cannot answer broken questions.';
 $string['ai:length'] = 'Length';
@@ -105,6 +106,12 @@ $string['ai:truncated'] = 'The answer of the AI was cut off because it was too l
 $string['ai:useimage'] = 'Use this picture';
 $string['ai:usepage'] = 'Use the content of this page';
 $string['ai:usepage_help'] = 'If checked, the title and the texts of this page are sent to the AI as material, so that the result fits the page. Questions, pictures and videos are not sent.';
+$string['ai:worksheetrequest'] = 'What should the worksheet practise?';
+$string['ai:worksheetrequest_help'] = 'For example "Key terms of photosynthesis, about 8 fields" or "Mainly numbers and units". If the worksheet already has a text, the AI puts the fields into it; otherwise it writes a new text.';
+$string['ai:worksheetrevise'] = 'Put the fields into the current text';
+$string['ai:worksheetrevise_help'] = 'If checked, the AI keeps the current text of the worksheet and only sets or improves the fields. Otherwise it writes a new text.';
+$string['ai:worksheetsimple'] = 'Only single words (for the word bank)';
+$string['ai:worksheetsimple_help'] = 'If checked, the AI only creates fields with one word each, without variants, numbers, lists or feedback. Use this for worksheets in the mode "Drag words from a word bank".';
 $string['allpagesviewed'] = 'All pages viewed';
 $string['alttext'] = 'Alternative text';
 $string['alttext_help'] = 'Describe briefly what the picture shows and why it matters here. Screen readers read this text aloud, and it is shown if the picture cannot be loaded.';
@@ -134,10 +141,12 @@ $string['blocktype_worksheet'] = 'Worksheet';
 $string['blocktype_worksheet_help'] = 'Write a text and mark fields that learners fill in with double square brackets:
 
 * [[answer]] – text field; variants with a vertical bar: [[colour|color]]
-* [[#3,5]] – number; with tolerance: [[#3,5±0,1]]
-* [[Berlin|*Paris|Rome]] – drop-down list; the star marks the correct option
+* [[!Berlin]] – upper and lower case must be correct
+* [[Paris|~Lyon # second largest city|~* # Sorry, wrong]] – ~ marks a typical mistake with its own feedback, ~* stands for every other answer
+* [[#40]] or [[#3,5±0,1]] – number, optionally with tolerance; units go after the field
+* [[Berlin|*Paris # Right!|Rome]] – drop-down list; the star marks the correct option, # starts the feedback
 
-The fields are checked like a question: learners get feedback, the worksheet counts for the grade and for the rules of the unit. In the background it is saved as a Cloze question in the category "Worksheets" of the question bank of this unit. Pictures are not possible inside the worksheet; use an image block above it.';
+The fields are checked like a question: learners get feedback, the worksheet counts for the grade and for the rules of the unit. In the background it is saved as a question in the category "Worksheets" of the question bank of this unit. Tables are possible; pictures go into an image block next to it.';
 $string['blockwidth'] = 'Width';
 $string['blockwidth_help'] = 'How much of the page width the block uses. Blocks follow each other in rows: two blocks with half width stand side by side, a block with two thirds next to one with one third. When a row is full, the next block starts a new row. On small screens such as phones every block uses the full width.';
 $string['cannotattempt'] = 'You can see this question but not answer it.';
@@ -319,15 +328,29 @@ $string['widththird'] = 'One third';
 $string['widthtwothirds'] = 'Two thirds';
 $string['worksheet:clozesyntax'] = 'The text contains Cloze syntax like {1:SHORTANSWER:…}. Please use only fields in double square brackets.';
 $string['worksheet:defaulthint'] = 'Some fields are not correct yet. When you try again, the wrong entries are cleared; the correct ones stay.';
+$string['worksheet:distractors'] = 'Additional words (distractors)';
+$string['worksheet:distractors_help'] = 'Words that are shown in the word bank but do not belong in any gap, one per line or separated by commas.';
 $string['worksheet:emptyfield'] = 'The field is empty.';
 $string['worksheet:fieldcount'] = '{$a} field(s)';
 $string['worksheet:invalid'] = 'The worksheet contains invalid fields: {$a}';
-$string['worksheet:invalidchars'] = 'Fields must not contain <, >, {, }, [ or ].';
-$string['worksheet:invalidchoice'] = 'A drop-down list needs at least two options and exactly one option marked with *.';
+$string['worksheet:invalidchars'] = 'Fields must not contain <, >, {, }, [ or ]. An asterisk is only allowed as ~* (every other answer).';
+$string['worksheet:invalidchoice'] = 'A drop-down list needs at least two options and exactly one option marked with *; typical mistakes (~) are not possible there.';
 $string['worksheet:invalidnumber'] = 'Write a number like [[#3,5]] or [[#3,5±0,1]].';
+$string['worksheet:mode'] = 'Learners';
+$string['worksheet:mode_cloze'] = 'type into the fields';
+$string['worksheet:mode_help'] = 'With "type into the fields" all kinds of fields are possible. With "drag words from a word bank" every field must contain exactly one word; the words of all fields and the additional words are shown above the text, and learners drag them into the gaps. This suits younger learners and language support.';
+$string['worksheet:mode_wordbank'] = 'drag words from a word bank';
+$string['worksheet:nocorrect'] = 'The field needs at least one correct answer.';
 $string['worksheet:nofields'] = 'The worksheet has no fields. Mark fields with double square brackets, for example [[answer]].';
 $string['worksheet:noquestion'] = 'The question of this worksheet is missing. Please open and save the worksheet again.';
+$string['worksheet:print'] = 'Print';
+$string['worksheet:printbutton'] = 'Print or save as PDF';
+$string['worksheet:printname'] = 'Name:';
+$string['worksheet:printsolution'] = 'Print solution';
 $string['worksheet:questioncategory'] = 'Worksheets';
-$string['worksheet:syntax'] = 'Fields: <code>[[answer]]</code> or <code>[[colour|color]]</code> for text, <code>[[#3,5±0,1]]</code> for a number, <code>[[Berlin|*Paris|Rome]]</code> for a drop-down list (* = correct).';
+$string['worksheet:solution'] = 'Solution';
+$string['worksheet:syntax'] = 'Fields: <code>[[answer|variant]]</code> text, <code>[[!Berlin]]</code> with case, <code>[[Paris|~Lyon # feedback]]</code> typical mistake, <code>[[#3,5±0,1]]</code> number, <code>[[Berlin|*Paris|Rome]]</code> list (* = correct).';
 $string['worksheet:toolong'] = 'An answer may have at most 100 characters.';
 $string['worksheet:toomanyfields'] = 'A worksheet may have at most {$a} fields. Please split it into several worksheets.';
+$string['worksheet:wordbank'] = 'Word bank:';
+$string['worksheet:wordbankfield'] = 'In the word bank mode a field must contain exactly one word, without variants, numbers, lists or feedback.';

@@ -49,9 +49,10 @@ final class worksheet_test extends \advanced_testcase {
         $this->assertStringContainsString('{1:NUMERICAL:=4.5:0}', $cloze['text']);
         $this->assertStringContainsString('{1:NUMERICAL:=3.14:0.01}', $cloze['text']);
 
-        $escaped = worksheet::to_cloze('<p>[[a/b ~ c#d]] and [[<strong>bold</strong>]]</p>');
-        $this->assertStringContainsString('{1:SHORTANSWER:=a\/b \~ c\#d}', $escaped['text']);
+        $escaped = worksheet::to_cloze('<p>[[a/b ~ c # well done}]] and [[<strong>bold</strong>]]</p>');
         $this->assertStringContainsString('{1:SHORTANSWER:=bold}', $escaped['text']);
+        $escaped = worksheet::to_cloze('<p>[[a/b ~ c # "well" done]]</p>');
+        $this->assertStringContainsString('{1:SHORTANSWER:=a\/b \~ c#\"well\" done}', $escaped['text']);
     }
 
     /**
@@ -81,7 +82,7 @@ final class worksheet_test extends \advanced_testcase {
         $pageid = $manager->add_page('Worksheet');
         $blockid = $manager->add_block($pageid, block_types::WORKSHEET);
 
-        worksheet::save($manager, $context, $course, $blockid, self::TEXT, 'Worksheet: test');
+        worksheet::save($manager, $context, $course, $blockid, ['html' => self::TEXT], 'Worksheet: test');
 
         $references = new question_blocks($context);
         $questionid = $references->get_questionid($blockid);
@@ -91,23 +92,30 @@ final class worksheet_test extends \advanced_testcase {
         $hint = $DB->get_record('question_hints', ['questionid' => $questionid], '*', MUST_EXIST);
         $this->assertEquals(1, $hint->shownumcorrect);
         $this->assertEquals(1, $hint->clearwrong);
-        $this->assertSame(self::TEXT, $manager->get_block($blockid)->content);
+        $this->assertSame(self::TEXT, worksheet::decode($manager->get_block($blockid)->content)['html']);
         $this->assertArrayHasKey($blockid, $manager->get_question_blocks($pageid));
         $this->assertSame(
             get_string('worksheet:questioncategory', 'mod_learningunit'),
             worksheet::get_question_category($context)->name
         );
 
-        worksheet::save($manager, $context, $course, $blockid, self::TEXT, 'Worksheet: test');
+        worksheet::save($manager, $context, $course, $blockid, ['html' => self::TEXT], 'Worksheet: test');
         $this->assertEquals($questionid, $references->get_questionid($blockid));
 
-        worksheet::save($manager, $context, $course, $blockid, '<p>Water boils at [[#100]] °C.</p>', 'Worksheet: test');
+        worksheet::save(
+            $manager,
+            $context,
+            $course,
+            $blockid,
+            ['html' => '<p>Water boils at [[#100]] °C.</p>'],
+            'Worksheet: test'
+        );
         $newquestionid = $references->get_questionid($blockid);
         $this->assertNotEquals($questionid, $newquestionid);
         $this->assertFalse($DB->record_exists('question', ['id' => $questionid]));
 
         $this->expectException(\moodle_exception::class);
-        worksheet::save($manager, $context, $course, $blockid, '<p>[[#abc]]</p>', 'Worksheet: test');
+        worksheet::save($manager, $context, $course, $blockid, ['html' => '<p>[[#abc]]</p>'], 'Worksheet: test');
     }
 
     /**
@@ -122,7 +130,7 @@ final class worksheet_test extends \advanced_testcase {
         $manager = new content_manager($unit, $context);
         $pageid = $manager->add_page('Worksheet');
         $blockid = $manager->add_block($pageid, block_types::WORKSHEET);
-        worksheet::save($manager, $context, $course, $blockid, self::TEXT, 'Worksheet: test');
+        worksheet::save($manager, $context, $course, $blockid, ['html' => self::TEXT], 'Worksheet: test');
 
         $zipfile = package::export($unit, $context, $course);
         $target = $this->getDataGenerator()->create_module('learningunit', ['course' => $course->id]);
@@ -133,7 +141,7 @@ final class worksheet_test extends \advanced_testcase {
         $blocks = array_values($targetmanager->get_all_question_blocks());
         $this->assertCount(1, $blocks);
         $this->assertSame(block_types::WORKSHEET, $blocks[0]->type);
-        $this->assertSame(self::TEXT, $blocks[0]->content);
+        $this->assertSame(self::TEXT, worksheet::decode($blocks[0]->content)['html']);
         $this->assertNotNull((new question_blocks($targetcontext))->get_questionid((int) $blocks[0]->id));
     }
 
@@ -152,7 +160,7 @@ final class worksheet_test extends \advanced_testcase {
         $manager = new content_manager($unit, $context);
         $pageid = $manager->add_page('Worksheet');
         $blockid = $manager->add_block($pageid, block_types::WORKSHEET);
-        worksheet::save($manager, $context, $course, $blockid, self::TEXT, 'Worksheet: test');
+        worksheet::save($manager, $context, $course, $blockid, ['html' => self::TEXT], 'Worksheet: test');
         $oldquestionid = (new question_blocks($context))->get_questionid($blockid);
 
         $attemptmanager = new attempt_manager($unit, $context);
@@ -161,7 +169,14 @@ final class worksheet_test extends \advanced_testcase {
         $attemptmanager->ensure_slots($attempt, $quba, $manager->get_question_blocks($pageid));
         $this->assertTrue(mod_learningunit_questions_in_use([$oldquestionid]));
 
-        worksheet::save($manager, $context, $course, $blockid, '<p>Water boils at [[#100]] °C.</p>', 'Worksheet: test');
+        worksheet::save(
+            $manager,
+            $context,
+            $course,
+            $blockid,
+            ['html' => '<p>Water boils at [[#100]] °C.</p>'],
+            'Worksheet: test'
+        );
         $this->assertTrue($DB->record_exists('question', ['id' => $oldquestionid]));
         $this->assertSame('hidden', $DB->get_field('question_versions', 'status', ['questionid' => $oldquestionid]));
 
@@ -192,7 +207,7 @@ final class worksheet_test extends \advanced_testcase {
         $manager = new content_manager($unit, $context);
         $pageid = $manager->add_page('Worksheet');
         $blockid = $manager->add_block($pageid, block_types::WORKSHEET);
-        worksheet::save($manager, $context, $course, $blockid, self::TEXT, 'Worksheet: test');
+        worksheet::save($manager, $context, $course, $blockid, ['html' => self::TEXT], 'Worksheet: test');
 
         $attemptmanager = new attempt_manager($unit, $context);
         $attempt = $attemptmanager->get_or_create_attempt((int) $student->id);
@@ -209,5 +224,93 @@ final class worksheet_test extends \advanced_testcase {
         $quba = $attemptmanager->load_usage($attempt);
         $this->assertNotEquals($olduniqueid, $attempt->uniqueid);
         $this->assertSame(0, $quba->question_count());
+    }
+
+    /**
+     * Case, typical mistakes with feedback, numbers with wrong answers and drop-down feedback.
+     */
+    public function test_feedback_and_case(): void {
+        $cloze = worksheet::to_cloze('<p>[[!Berlin]] [[Paris|~Lyon # Second largest city|~* # Sorry]] '
+            . '[[#40|~4 # That would be mm|~* # No]] [[Berlin # No|*Paris # Right!|Rome]]</p>');
+        $this->assertSame([], $cloze['errors']);
+        $this->assertStringContainsString('{1:SHORTANSWER_C:=Berlin}', $cloze['text']);
+        $this->assertStringContainsString('{1:SHORTANSWER:=Paris~%0%Lyon#Second largest city~%0%*#Sorry}', $cloze['text']);
+        $this->assertStringContainsString('{1:NUMERICAL:=40:0~%0%4:0#That would be mm~%0%*#No}', $cloze['text']);
+        $this->assertStringContainsString('{1:MULTICHOICE:Berlin#No~=Paris#Right!~Rome}', $cloze['text']);
+
+        $this->assertSame(
+            ['worksheet:nocorrect', 'worksheet:invalidchars', 'worksheet:invalidchoice'],
+            array_column(worksheet::to_cloze('<p>[[~Lyon]] [[a*b]] [[*a|~b]]</p>')['errors'], 1)
+        );
+    }
+
+    /**
+     * Word bank worksheets accept only single words and become drag and drop into text questions.
+     */
+    public function test_wordbank(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $html = '<p>The [[sun]] is a [[star]], not a [[star]]ling.</p>';
+        $this->assertSame([], worksheet::validate($html, worksheet::MODE_WORDBANK));
+        $this->assertCount(2, worksheet::validate('<p>[[a|b]] [[#4]]</p>', worksheet::MODE_WORDBANK));
+
+        $course = $this->getDataGenerator()->create_course();
+        $unit = $this->getDataGenerator()->create_module('learningunit', ['course' => $course->id]);
+        $context = \context_module::instance($unit->cmid);
+        $manager = new content_manager($unit, $context);
+        $pageid = $manager->add_page('Word bank');
+        $blockid = $manager->add_block($pageid, block_types::WORKSHEET);
+        $sheet = ['html' => $html, 'mode' => worksheet::MODE_WORDBANK, 'distractors' => ['planet', 'sun', 'a|b']];
+        worksheet::save($manager, $context, $course, $blockid, $sheet, 'Word bank');
+
+        $stored = worksheet::decode($manager->get_block($blockid)->content);
+        $this->assertSame(worksheet::MODE_WORDBANK, $stored['mode']);
+        $this->assertSame(['planet', 'sun'], $stored['distractors']);
+        $questionid = (new question_blocks($context))->get_questionid($blockid);
+        $question = $DB->get_record('question', ['id' => $questionid], '*', MUST_EXIST);
+        $this->assertSame('ddwtos', $question->qtype);
+        $this->assertStringContainsString('The [[1]] is a [[2]], not a [[2]]ling.', $question->questiontext);
+        $this->assertSame(3, $DB->count_records('question_answers', ['question' => $questionid]));
+        $this->assertStringContainsString('planet', worksheet::print_html($manager->get_block($blockid)->content, $context, false));
+    }
+
+    /**
+     * The print view shows gaps or the solution; texts of older versions are read as worksheets.
+     */
+    public function test_print_and_old_content(): void {
+        $this->resetAfterTest();
+        $context = \context_system::instance();
+        $content = worksheet::encode('<p>Capital: [[Berlin|*Paris|Rome]], boils at [[#100]] °C.</p>', worksheet::MODE_TYPE, []);
+
+        $blank = worksheet::print_html($content, $context, false);
+        $this->assertStringContainsString('☐ Paris', $blank);
+        $this->assertStringContainsString('mod-learningunit-print-blank', $blank);
+        $this->assertStringNotContainsString('[[', $blank);
+
+        $solution = worksheet::print_html($content, $context, true);
+        $this->assertStringContainsString('>Paris<', $solution);
+        $this->assertStringContainsString('>100<', $solution);
+
+        $old = worksheet::decode('<p>Old [[text]]</p>');
+        $this->assertSame(['html' => '<p>Old [[text]]</p>', 'mode' => worksheet::MODE_TYPE, 'distractors' => []], $old);
+        $this->assertSame(1, worksheet::count_fields('<p>Old [[text]]</p>'));
+    }
+
+    /**
+     * The AI prompt for worksheets explains the field syntax and keeps the request delimited.
+     */
+    public function test_worksheet_prompt(): void {
+        $prompt = \mod_learningunit\local\ai_assistant::build_worksheet_prompt(
+            'Photosynthesis',
+            'short',
+            'Year 6',
+            '',
+            '<p>Plants need [[light]].</p>',
+            true
+        );
+        $this->assertStringContainsString('exactly one single word', $prompt);
+        $this->assertStringContainsString("<existing_text>\n<p>Plants need [[light]].</p>\n</existing_text>", $prompt);
+        $this->assertStringEndsWith("<teacher_request>\nPhotosynthesis\n</teacher_request>", $prompt);
     }
 }

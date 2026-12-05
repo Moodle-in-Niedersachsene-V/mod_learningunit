@@ -59,6 +59,7 @@ $string['ai:importselected'] = 'Ausgewählte Fragen übernehmen';
 $string['ai:invalidquestions'] = 'Die Antwort der KI enthielt keine verwendbaren Fragen. Bitte versuchen Sie es erneut, zum Beispiel mit weniger Fragen.';
 $string['ai:invalidsvg'] = 'Die Antwort der KI enthielt keine verwendbare SVG-Grafik. Bitte versuchen Sie es erneut, zum Beispiel mit einer einfacheren Beschreibung.';
 $string['ai:invalidtext'] = 'Die Antwort der KI enthielt keinen verwendbaren Text. Bitte versuchen Sie es erneut.';
+$string['ai:invalidworksheet'] = 'Die KI hat keine gültigen Felder erzeugt: {$a} Bitte versuchen Sie es erneut oder korrigieren Sie die Felder selbst.';
 $string['ai:keepbroken'] = 'Defekte STACK-Fragen trotzdem auf die Seite setzen';
 $string['ai:keepbroken_help'] = 'STACK prüft jede Frage mit dem Computeralgebrasystem Maxima. Ist Maxima auf dieser Website nicht verfügbar, wird jede STACK-Frage als defekt markiert. Mit dieser Option kommen die Fragen trotzdem auf die Seite, zum Beispiel um die Lerneinheit auf eine Website mit Maxima zu exportieren. Beim Export wird die Markierung entfernt; die Zielwebsite prüft die Fragen erneut. Defekte Fragen können Lernende nicht beantworten.';
 $string['ai:length'] = 'Länge';
@@ -105,6 +106,12 @@ $string['ai:truncated'] = 'Die Antwort der KI wurde abgeschnitten, weil sie zu l
 $string['ai:useimage'] = 'Dieses Bild verwenden';
 $string['ai:usepage'] = 'Inhalt dieser Seite verwenden';
 $string['ai:usepage_help'] = 'Wenn aktiviert, werden der Titel und die Texte dieser Seite als Material an die KI gesendet, damit das Ergebnis zur Seite passt. Fragen, Bilder und Videos werden nicht gesendet.';
+$string['ai:worksheetrequest'] = 'Was soll mit dem Arbeitsblatt geübt werden?';
+$string['ai:worksheetrequest_help'] = 'Zum Beispiel „Fachbegriffe der Fotosynthese, etwa 8 Felder“ oder „Vor allem Zahlen und Einheiten“. Hat das Arbeitsblatt schon einen Text, setzt die KI die Felder hinein; sonst schreibt sie einen neuen Text.';
+$string['ai:worksheetrevise'] = 'Felder in den vorhandenen Text setzen';
+$string['ai:worksheetrevise_help'] = 'Wenn aktiviert, behält die KI den vorhandenen Text des Arbeitsblatts bei und setzt oder verbessert nur die Felder. Sonst schreibt sie einen neuen Text.';
+$string['ai:worksheetsimple'] = 'Nur einzelne Wörter (für den Wortspeicher)';
+$string['ai:worksheetsimple_help'] = 'Wenn aktiviert, erzeugt die KI nur Felder mit jeweils einem Wort, ohne Varianten, Zahlen, Auswahllisten oder Rückmeldungen. Nutzen Sie das für Arbeitsblätter im Modus „Wörter aus dem Wortspeicher ziehen“.';
 $string['allpagesviewed'] = 'Alle Seiten bearbeitet';
 $string['alttext'] = 'Alternativtext';
 $string['alttext_help'] = 'Beschreiben Sie kurz, was das Bild zeigt und warum es hier wichtig ist. Screenreader lesen diesen Text vor; er erscheint auch, wenn das Bild nicht geladen werden kann.';
@@ -134,10 +141,12 @@ $string['blocktype_worksheet'] = 'Arbeitsblatt';
 $string['blocktype_worksheet_help'] = 'Schreiben Sie einen Text und markieren Sie Felder, die Lernende ausfüllen, mit doppelten eckigen Klammern:
 
 * [[Antwort]] – Textfeld; Varianten mit senkrechtem Strich: [[Fotosynthese|Photosynthese]]
-* [[#3,5]] – Zahl; mit Toleranz: [[#3,5±0,1]]
-* [[Berlin|*Paris|Rom]] – Auswahlliste; der Stern markiert die richtige Option
+* [[!Berlin]] – Groß-/Kleinschreibung muss stimmen
+* [[Paris|~Lyon # zweitgrößte Stadt|~* # Leider falsch]] – ~ markiert einen typischen Fehler mit eigener Rückmeldung, ~* steht für jede andere Antwort
+* [[#40]] oder [[#3,5±0,1]] – Zahl, optional mit Toleranz; Einheiten stehen hinter dem Feld
+* [[Berlin|*Paris # Richtig!|Rom]] – Auswahlliste; der Stern markiert die richtige Option, # leitet die Rückmeldung ein
 
-Die Felder werden wie eine Frage ausgewertet: Lernende erhalten eine Rückmeldung, das Arbeitsblatt zählt für die Bewertung und für die Regeln der Lerneinheit. Im Hintergrund wird es als Lückentextfrage (Cloze) in der Kategorie „Arbeitsblätter“ der Fragensammlung dieser Lerneinheit gespeichert. Bilder sind im Arbeitsblatt nicht möglich; nutzen Sie dafür einen Bild-Baustein darüber.';
+Die Felder werden wie eine Frage ausgewertet: Lernende erhalten eine Rückmeldung, das Arbeitsblatt zählt für die Bewertung und für die Regeln der Lerneinheit. Im Hintergrund wird es als Frage in der Kategorie „Arbeitsblätter“ der Fragensammlung dieser Lerneinheit gespeichert. Tabellen sind möglich; Bilder kommen in einen Bild-Baustein daneben.';
 $string['blockwidth'] = 'Breite';
 $string['blockwidth_help'] = 'Wie viel der Seitenbreite der Baustein einnimmt. Bausteine reihen sich in Zeilen aneinander: Zwei Bausteine mit halber Breite stehen nebeneinander, ebenso einer mit zwei Dritteln neben einem mit einem Drittel. Ist eine Zeile voll, beginnt der nächste Baustein eine neue Zeile. Auf kleinen Bildschirmen wie Handys nimmt jeder Baustein die ganze Breite ein.';
 $string['cannotattempt'] = 'Sie können diese Frage sehen, aber nicht beantworten.';
@@ -319,15 +328,29 @@ $string['widththird'] = 'Ein Drittel';
 $string['widthtwothirds'] = 'Zwei Drittel';
 $string['worksheet:clozesyntax'] = 'Der Text enthält Cloze-Syntax wie {1:SHORTANSWER:…}. Bitte verwenden Sie nur Felder in doppelten eckigen Klammern.';
 $string['worksheet:defaulthint'] = 'Noch sind nicht alle Felder richtig. Beim erneuten Versuch werden die falschen Eingaben geleert, die richtigen bleiben stehen.';
+$string['worksheet:distractors'] = 'Zusätzliche Wörter (Ablenker)';
+$string['worksheet:distractors_help'] = 'Wörter, die im Wortspeicher erscheinen, aber in keine Lücke gehören, eines pro Zeile oder durch Kommas getrennt.';
 $string['worksheet:emptyfield'] = 'Das Feld ist leer.';
 $string['worksheet:fieldcount'] = '{$a} Feld(er)';
 $string['worksheet:invalid'] = 'Das Arbeitsblatt enthält ungültige Felder: {$a}';
-$string['worksheet:invalidchars'] = 'Felder dürfen keine Zeichen <, >, {, }, [ oder ] enthalten.';
-$string['worksheet:invalidchoice'] = 'Eine Auswahlliste braucht mindestens zwei Optionen und genau eine mit * markierte Option.';
+$string['worksheet:invalidchars'] = 'Felder dürfen keine Zeichen <, >, {, }, [ oder ] enthalten. Ein Stern ist nur als ~* (jede andere Antwort) erlaubt.';
+$string['worksheet:invalidchoice'] = 'Eine Auswahlliste braucht mindestens zwei Optionen und genau eine mit * markierte Option; typische Fehler (~) sind dort nicht möglich.';
 $string['worksheet:invalidnumber'] = 'Schreiben Sie eine Zahl wie [[#3,5]] oder [[#3,5±0,1]].';
+$string['worksheet:mode'] = 'Lernende';
+$string['worksheet:mode_cloze'] = 'tippen in die Felder';
+$string['worksheet:mode_help'] = 'Bei „tippen in die Felder“ sind alle Feldarten möglich. Bei „ziehen Wörter aus dem Wortspeicher“ muss jedes Feld genau ein Wort enthalten; die Wörter aller Felder und die zusätzlichen Wörter stehen über dem Text, und Lernende ziehen sie in die Lücken. Das passt für jüngere Lernende und zur Sprachförderung.';
+$string['worksheet:mode_wordbank'] = 'ziehen Wörter aus dem Wortspeicher';
+$string['worksheet:nocorrect'] = 'Das Feld braucht mindestens eine richtige Antwort.';
 $string['worksheet:nofields'] = 'Das Arbeitsblatt hat keine Felder. Markieren Sie Felder mit doppelten eckigen Klammern, zum Beispiel [[Antwort]].';
 $string['worksheet:noquestion'] = 'Die Frage zu diesem Arbeitsblatt fehlt. Bitte öffnen und speichern Sie das Arbeitsblatt erneut.';
+$string['worksheet:print'] = 'Drucken';
+$string['worksheet:printbutton'] = 'Drucken oder als PDF speichern';
+$string['worksheet:printname'] = 'Name:';
+$string['worksheet:printsolution'] = 'Lösung drucken';
 $string['worksheet:questioncategory'] = 'Arbeitsblätter';
-$string['worksheet:syntax'] = 'Felder: <code>[[Antwort]]</code> oder <code>[[Fotosynthese|Photosynthese]]</code> für Text, <code>[[#3,5±0,1]]</code> für eine Zahl, <code>[[Berlin|*Paris|Rom]]</code> für eine Auswahlliste (* = richtig).';
+$string['worksheet:solution'] = 'Lösung';
+$string['worksheet:syntax'] = 'Felder: <code>[[Antwort|Variante]]</code> Text, <code>[[!Berlin]]</code> mit Groß-/Kleinschreibung, <code>[[Paris|~Lyon # Rückmeldung]]</code> typischer Fehler, <code>[[#3,5±0,1]]</code> Zahl, <code>[[Berlin|*Paris|Rom]]</code> Auswahlliste (* = richtig).';
 $string['worksheet:toolong'] = 'Eine Antwort darf höchstens 100 Zeichen haben.';
 $string['worksheet:toomanyfields'] = 'Ein Arbeitsblatt darf höchstens {$a} Felder haben. Teilen Sie es bitte auf mehrere Arbeitsblätter auf.';
+$string['worksheet:wordbank'] = 'Wortspeicher:';
+$string['worksheet:wordbankfield'] = 'Im Wortspeicher-Modus muss ein Feld genau ein Wort enthalten, ohne Varianten, Zahlen, Auswahllisten oder Rückmeldungen.';

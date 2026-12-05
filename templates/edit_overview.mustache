@@ -57,6 +57,7 @@
                 "hasblocks": true,
                 "blocks": [
                     {"typename": "Text", "widthname": "Half width", "preview": "Plants need light ...", "editurl": "#", "deleteurl": "#",
+                     "printurl": "", "solutionurl": "",
                      "upurl": "#", "downurl": "#", "canup": false, "candown": false,
                      "haswarnings": true, "warnings": [{"text": "1 picture from another server", "help": ""}]}
                 ],
@@ -112,6 +113,8 @@
                         </div>
                         <div class="d-flex flex-wrap gap-1">
                             <a class="btn btn-sm btn-outline-secondary" href="{{editurl}}">{{#str}}edit{{/str}}</a>
+                            {{#printurl}}<a class="btn btn-sm btn-outline-secondary" href="{{printurl}}">{{#str}}worksheet:print, mod_learningunit{{/str}}</a>{{/printurl}}
+                            {{#solutionurl}}<a class="btn btn-sm btn-outline-secondary" href="{{solutionurl}}">{{#str}}worksheet:printsolution, mod_learningunit{{/str}}</a>{{/solutionurl}}
                             {{#canup}}<a class="btn btn-sm btn-outline-secondary" href="{{upurl}}">{{#str}}moveup, mod_learningunit{{/str}}</a>{{/canup}}
                             {{#candown}}<a class="btn btn-sm btn-outline-secondary" href="{{downurl}}">{{#str}}movedown, mod_learningunit{{/str}}</a>{{/candown}}
                             <a class="btn btn-sm btn-outline-danger" href="{{deleteurl}}">{{#str}}delete{{/str}}</a>

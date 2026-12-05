@@ -60,6 +60,22 @@ class worksheet_block_form extends \moodleform {
         $mform->addRule('content_editor', get_string('required'), 'required', null, 'client');
         $mform->addHelpButton('content_editor', 'blocktype_worksheet', 'mod_learningunit');
 
+        $mform->addElement('select', 'mode', get_string('worksheet:mode', 'mod_learningunit'), [
+            worksheet::MODE_TYPE => get_string('worksheet:mode_cloze', 'mod_learningunit'),
+            worksheet::MODE_WORDBANK => get_string('worksheet:mode_wordbank', 'mod_learningunit'),
+        ]);
+        $mform->addHelpButton('mode', 'worksheet:mode', 'mod_learningunit');
+
+        $mform->addElement(
+            'textarea',
+            'distractors',
+            get_string('worksheet:distractors', 'mod_learningunit'),
+            ['rows' => 3, 'cols' => 50]
+        );
+        $mform->setType('distractors', PARAM_TEXT);
+        $mform->addHelpButton('distractors', 'worksheet:distractors', 'mod_learningunit');
+        $mform->hideIf('distractors', 'mode', 'neq', worksheet::MODE_WORDBANK);
+
         block_layout::add_form_element($mform);
 
         $this->add_action_buttons();
@@ -74,9 +90,10 @@ class worksheet_block_form extends \moodleform {
      */
     public function validation($data, $files): array {
         $errors = parent::validation($data, $files);
-        $cloze = worksheet::to_cloze((string) ($data['content_editor']['text'] ?? ''));
-        if ($cloze['errors']) {
-            $errors['content_editor'] = implode('<br>', array_map('s', worksheet::error_messages($cloze['errors'])));
+        $mode = ($data['mode'] ?? '') === worksheet::MODE_WORDBANK ? worksheet::MODE_WORDBANK : worksheet::MODE_TYPE;
+        $messages = worksheet::validate((string) ($data['content_editor']['text'] ?? ''), $mode);
+        if ($messages) {
+            $errors['content_editor'] = implode('<br>', array_map('s', $messages));
         }
         return $errors;
     }

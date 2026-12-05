@@ -20,3 +20,49 @@
 .mod-learningunit-view .mod-learningunit-tocicon {
     flex: 0 0 1.25rem;
 }
+
+.mod-learningunit-print-sheet {
+    font-size: 1.1rem;
+    line-height: 2.2;
+}
+
+.mod-learningunit-print-blank {
+    display: inline-block;
+    border-bottom: 1px solid #000;
+    line-height: 1.2;
+}
+
+.mod-learningunit-print-solution {
+    padding: 0 0.25rem;
+    border-bottom: 1px solid #000;
+    color: #0a5c36;
+    font-weight: 600;
+}
+
+.mod-learningunit-print-choice {
+    white-space: nowrap;
+}
+
+.mod-learningunit-print-wordbank {
+    margin-bottom: 1rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px dashed #666;
+    border-radius: 0.5rem;
+}
+
+.mod-learningunit-print-word {
+    display: inline-block;
+    margin: 0 0.5rem;
+}
+
+.mod-learningunit-print-name {
+    padding-bottom: 0.25rem;
+    border-bottom: 1px solid #000;
+    width: 60%;
+}
+
+@media print {
+    .mod-learningunit-print .mod-learningunit-noprint {
+        display: none;
+    }
+}

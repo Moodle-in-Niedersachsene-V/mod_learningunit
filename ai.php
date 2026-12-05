@@ -36,6 +36,7 @@ use mod_learningunit\form\ai_text_form;
 use mod_learningunit\local\ai_assistant;
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
+use mod_learningunit\local\worksheet;
 
 $id = required_param('id', PARAM_INT);
 $mode = required_param('mode', PARAM_ALPHA);
@@ -65,7 +66,7 @@ if ($blockid) {
     }
     $type = $block->type;
 }
-if ($mode === 'text' && !block_types::is_text($type)) {
+if ($mode === 'text' && !block_types::is_text($type) && $type !== block_types::WORKSHEET) {
     throw new moodle_exception('error:invalidblocktype', 'mod_learningunit');
 }
 if ($mode === 'image' || $mode === 'svg') {
@@ -141,8 +142,18 @@ function mod_learningunit_ai_page(moodleform $form, string $error = ''): void {
 }
 
 if ($mode === 'text') {
-    $existing = $block ? ai_assistant::html_to_plain((string) $block->content) : '';
-    $form = new ai_text_form($url, ['type' => $type, 'hasexisting' => $existing !== '']);
+    $isworksheet = $type === block_types::WORKSHEET;
+    $sheet = $isworksheet ? worksheet::decode($block ? (string) $block->content : '') : null;
+    if ($isworksheet) {
+        $existing = trim(strip_tags((string) $sheet['html'])) !== '' ? (string) $sheet['html'] : '';
+    } else {
+        $existing = $block ? ai_assistant::html_to_plain((string) $block->content) : '';
+    }
+    $form = new ai_text_form($url, [
+        'type' => $type,
+        'hasexisting' => $existing !== '',
+        'wordbank' => $isworksheet && $sheet['mode'] === worksheet::MODE_WORDBANK,
+    ]);
     $form->set_data(['id' => $cm->id, 'pageid' => $pageid, 'blockid' => $blockid]);
     if ($form->is_cancelled()) {
         redirect($returnurl);
@@ -150,17 +161,37 @@ if ($mode === 'text') {
     $error = '';
     if ($data = $form->get_data()) {
         try {
-            $prompt = ai_assistant::build_text_prompt(
-                ai_assistant::clean_request($data->request),
-                $type,
-                (string) ($data->length ?? 'medium'),
-                (string) $data->audience,
-                !empty($data->usepage) ? ai_assistant::page_material($manager, $pageid, $blockid) : '',
-                !empty($data->revise) ? $existing : '',
-            );
+            $request = ai_assistant::clean_request($data->request);
+            $material = !empty($data->usepage) ? ai_assistant::page_material($manager, $pageid, $blockid) : '';
+            if ($isworksheet) {
+                $prompt = ai_assistant::build_worksheet_prompt(
+                    $request,
+                    (string) ($data->length ?? 'medium'),
+                    (string) $data->audience,
+                    $material,
+                    !empty($data->revise) ? $existing : '',
+                    !empty($data->simplefields),
+                );
+            } else {
+                $prompt = ai_assistant::build_text_prompt(
+                    $request,
+                    $type,
+                    (string) ($data->length ?? 'medium'),
+                    (string) $data->audience,
+                    $material,
+                    !empty($data->revise) ? $existing : '',
+                );
+            }
             $html = ai_assistant::clean_generated_html(ai_assistant::generate_text($context, $prompt));
             if ($html === '') {
                 throw new moodle_exception('ai:invalidtext', 'mod_learningunit');
+            }
+            if ($isworksheet) {
+                $fieldmode = !empty($data->simplefields) ? worksheet::MODE_WORDBANK : worksheet::MODE_TYPE;
+                $messages = worksheet::validate($html, $fieldmode);
+                if ($messages) {
+                    throw new moodle_exception('ai:invalidworksheet', 'mod_learningunit', '', s(implode(' ', $messages)));
+                }
             }
             ai_assistant::store_draft($cm->id, 'text', [
                 'html' => $html,

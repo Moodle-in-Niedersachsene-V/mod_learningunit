@@ -47,13 +47,23 @@ class ai_text_form extends \moodleform {
         $mform->setType('mode', PARAM_ALPHA);
 
         $mform->addElement('header', 'aiheader', get_string('ai:textheading', 'mod_learningunit', block_types::get_name($type)));
-        ai_form_helper::add_request($mform, 'ai:textrequest');
+        $isworksheet = $type === block_types::WORKSHEET;
+        ai_form_helper::add_request($mform, $isworksheet ? 'ai:worksheetrequest' : 'ai:textrequest');
 
         if (!empty($this->_customdata['hasexisting'])) {
-            $mform->addElement('advcheckbox', 'revise', get_string('ai:revise', 'mod_learningunit'));
-            $mform->addHelpButton('revise', 'ai:revise', 'mod_learningunit');
+            $revise = $isworksheet ? 'ai:worksheetrevise' : 'ai:revise';
+            $mform->addElement('advcheckbox', 'revise', get_string($revise, 'mod_learningunit'));
+            $mform->addHelpButton('revise', $revise, 'mod_learningunit');
+            if ($isworksheet) {
+                $mform->setDefault('revise', 1);
+            }
         }
-        if ($type === block_types::TEXT) {
+        if ($isworksheet) {
+            $mform->addElement('advcheckbox', 'simplefields', get_string('ai:worksheetsimple', 'mod_learningunit'));
+            $mform->addHelpButton('simplefields', 'ai:worksheetsimple', 'mod_learningunit');
+            $mform->setDefault('simplefields', !empty($this->_customdata['wordbank']));
+        }
+        if ($type === block_types::TEXT || $isworksheet) {
             $lengths = [];
             foreach (ai_assistant::LENGTHS as $length) {
                 $lengths[$length] = get_string('ai:length_' . $length, 'mod_learningunit');

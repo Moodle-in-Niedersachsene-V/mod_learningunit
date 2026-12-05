@@ -103,6 +103,10 @@ final class edit_overview implements \renderable, \templatable {
                     'warnings' => $warnings,
                     'haswarnings' => !empty($warnings),
                     'editurl' => $this->url('/mod/learningunit/editblock.php', ['blockid' => $block->id]),
+                    'printurl' => $block->type === block_types::WORKSHEET
+                        ? $this->url('/mod/learningunit/print.php', ['blockid' => $block->id]) : '',
+                    'solutionurl' => $block->type === block_types::WORKSHEET
+                        ? $this->url('/mod/learningunit/print.php', ['blockid' => $block->id, 'solution' => 1]) : '',
                     'deleteurl' => $this->url('/mod/learningunit/edit.php', ['action' => 'deleteblock', 'itemid' => $block->id]),
                     'upurl' => $this->action_url('blockup', $block->id),
                     'downurl' => $this->action_url('blockdown', $block->id),

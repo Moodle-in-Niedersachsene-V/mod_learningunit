@@ -4,7 +4,7 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance runs through the Moodle AI subsystem
 (companion plugin `aiplacement_aiauthoring`). The unit works completely without AI.
 
-## Status: build 2026112232 (release 0.15.3, alpha) – stage 2 (AI assistance)
+## Status: build 2026112233 (release 0.16.0, alpha) – stage 2 (AI assistance)
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)
@@ -73,19 +73,27 @@ Teachers build units by hand; optional AI assistance runs through the Moodle AI 
 ## Worksheets
 
 The block **Worksheet** is a text with fields that learners fill in directly in the text. Fields are written in
-double square brackets:
+double square brackets; options are separated by `|`, ` # ` starts the feedback of an option:
 
 - `[[answer]]`, `[[colour|color]]` – text field, every variant is accepted
-- `[[#3,5]]`, `[[#3,5±0,1]]` – number with optional tolerance (decimal comma or point)
-- `[[Berlin|*Paris|Rome]]` – drop-down list, `*` marks the correct option
+- `[[!Berlin]]` – text field that respects upper and lower case
+- `[[Paris|~Lyon # second largest city|~* # sorry]]` – `~` marks a typical mistake with its own feedback,
+  `~*` stands for every other answer
+- `[[#3,5]]`, `[[#3,5±0,1]]`, `[[#40|~4 # that would be mm]]` – number with optional tolerance and typical mistakes
+- `[[Berlin|*Paris # Right!|Rome]]` – drop-down list, `*` marks the correct option
 
-On saving, the text becomes a Cloze question (`qtype_multianswer`, Moodle core) in the category "Worksheets" of
-the unit's question bank; the block keeps the teacher's text and is linked to the question. Attempts, grading,
-page rules, backup/restore and the `.lu.zip` export therefore work like for question blocks. A changed text
-creates a new question; the old one is deleted, or hidden by Moodle if attempts use it. Fields are checked before
-saving (empty fields, invalid numbers, drop-down lists without exactly one correct option, Cloze syntax in the text,
-at most 30 fields). Worksheets have no files; pictures go into an image block. The SCORM player does not support
-Cloze questions yet.
+Two modes: learners **type into the fields** (Cloze question, `qtype_multianswer`) or **drag words from a word
+bank** (drag and drop into text, `qtype_ddwtos`; every field is one word; additional words as distractors). Both
+types are Moodle core. The block stores the teacher's text, the mode and the distractors as JSON (plain HTML of
+earlier builds is still read) and is linked to the question in the category "Worksheets" of the unit's question
+bank. Attempts, grading, page rules, backup/restore and the `.lu.zip` export work like for question blocks. A changed
+worksheet creates a new question; the old one is deleted, or hidden if attempts use it (`mod_learningunit_questions_in_use`).
+The hint shows the number of correct fields and clears the wrong ones for the next try.
+
+Teachers can **print** a worksheet (empty, with a name line and the word bank) or its **solution**; the browser
+saves it as PDF. With AI, **"Draft with AI"** puts fields into the current text or writes a new worksheet; the
+result is checked with the same rules before it is put into the editor. Worksheets have no files; pictures go into
+an image block. The SCORM player does not support worksheets yet.
 
 ## AI assistance (optional)
 
