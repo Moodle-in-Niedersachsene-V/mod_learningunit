@@ -224,19 +224,17 @@ if ($mode === 'text') {
             if ($html === '') {
                 throw new moodle_exception('ai:invalidtext', 'mod_learningunit');
             }
+            $draft = ['pageid' => $pageid, 'blockid' => $blockid, 'type' => $type];
             if ($isworksheet) {
+                [$html, $draft['distractors']] = ai_assistant::split_worksheet($html);
                 $fieldmode = !empty($data->simplefields) ? worksheet::MODE_WORDBANK : worksheet::MODE_TYPE;
+                $draft['mode'] = $fieldmode;
                 $messages = worksheet::validate($html, $fieldmode);
                 if ($messages) {
                     throw new moodle_exception('ai:invalidworksheet', 'mod_learningunit', '', s(implode(' ', $messages)));
                 }
             }
-            ai_assistant::store_draft($cm->id, 'text', [
-                'html' => $html,
-                'pageid' => $pageid,
-                'blockid' => $blockid,
-                'type' => $type,
-            ]);
+            ai_assistant::store_draft($cm->id, 'text', ['html' => $html] + $draft);
             redirect(new moodle_url($blockurl, ['aidraft' => 1]));
         } catch (moodle_exception $e) {
             $error = $e->getMessage();

@@ -49,6 +49,9 @@ final class ai_assistant {
     /** @var int Maximum number of questions per request. */
     public const MAX_QUESTIONS = 10;
 
+    /** @var string Start of the paragraph in which the AI lists wrong words for the word bank. */
+    public const DISTRACTOR_MARKER = 'DISTRACTORS:';
+
     /** @var int Most flashcards in one request. */
     public const MAX_FLASHCARDS = 30;
 
@@ -315,7 +318,10 @@ final class ai_assistant {
         ];
         if ($simple) {
             $lines[] = 'Use only fields with exactly one single word, for example [[photosynthesis]]. No variants, no '
-                . 'numbers with #, no lists, no feedback. The words are offered in a word bank.';
+                . 'numbers with #, no lists, no feedback. Moodle shows the words in a word bank by itself: never add a word '
+                . 'list, word bank or solution to the text.';
+            $lines[] = 'After the text add one last paragraph that starts with ' . self::DISTRACTOR_MARKER . ' followed by two '
+                . 'or three single words, separated by commas, that would fit grammatically into a field but are wrong.';
         } else {
             $lines[] = 'Field syntax: [[answer]] or [[answer|variant]] for text (all variants are correct); '
                 . '[[!Berlin]] if upper and lower case matter; [[answer|~typical mistake # short feedback|~* # feedback for '
@@ -324,6 +330,7 @@ final class ai_assistant {
             $lines[] = 'Mostly use simple text fields; use numbers, drop-down lists and feedback for typical mistakes where '
                 . 'they help learning.';
         }
+        $lines[] = 'Do not add a list of the answers or solutions.';
         $lines[] = 'Choose important terms and facts as fields, at most ' . worksheet::MAX_FIELDS . ' fields. '
             . 'Answers must be unambiguous in the context.';
         if (trim($existing) === '') {
@@ -345,6 +352,29 @@ final class ai_assistant {
                 . self::strip_delimiters(\core_text::substr($existing, 0, self::MAX_MATERIAL)) . "\n</existing_text>";
         }
         return $prompt . "\n\n<teacher_request>\n" . $request . "\n</teacher_request>";
+    }
+
+    /**
+     * Splits a worksheet of the AI into text and wrong words for the word bank.
+     *
+     * Removes the paragraph with the wrong words and a word list the AI may have added at the end anyway.
+     *
+     * @param string $html Cleaned HTML of the AI.
+     * @return array{0: string, 1: string[]} Text and wrong words.
+     */
+    public static function split_worksheet(string $html): array {
+        $distractors = [];
+        $marker = preg_quote(self::DISTRACTOR_MARKER, '~');
+        if (preg_match('~<p>\s*(?:<strong>)?\s*' . $marker . '(.*?)</p>~isu', $html, $match)) {
+            $html = str_replace($match[0], '', $html);
+            $words = html_entity_decode(strip_tags($match[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $distractors = worksheet::clean_distractors($words);
+        }
+        // A heading or paragraph named word bank followed by a list at the end is a solution list.
+        $names = '(?:wortbank|wortspeicher|wortliste|word\s*bank|word\s*list)';
+        $pattern = '~<(h[1-6]|p)>\s*(?:<strong>)?\s*' . $names . '\b.*?</\1>\s*<(ul|ol)>.*?</\2>\s*$~isu';
+        $html = preg_replace($pattern, '', trim($html));
+        return [trim($html), $distractors];
     }
 
     /**

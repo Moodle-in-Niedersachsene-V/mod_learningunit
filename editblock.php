@@ -147,6 +147,13 @@ if ($type === block_types::WORKSHEET) {
         && $textdraft['type'] === $type;
     if ($draftinserted) {
         $sheet['html'] = $textdraft['html'];
+        // The AI draft says whether the fields are for the word bank and brings wrong words for it.
+        if (($textdraft['mode'] ?? '') === worksheet::MODE_WORDBANK) {
+            $sheet['mode'] = worksheet::MODE_WORDBANK;
+            $sheet['distractors'] = ($textdraft['distractors'] ?? []) ?: $sheet['distractors'];
+        } else if (($textdraft['mode'] ?? '') === worksheet::MODE_TYPE) {
+            $sheet['mode'] = worksheet::MODE_TYPE;
+        }
         ai_assistant::clear_draft($cm->id, 'text');
     }
     $form = new worksheet_block_form($url, ['editoroptions' => $editoroptions]);

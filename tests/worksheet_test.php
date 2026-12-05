@@ -312,5 +312,21 @@ final class worksheet_test extends \advanced_testcase {
         $this->assertStringContainsString('exactly one single word', $prompt);
         $this->assertStringContainsString("<existing_text>\n<p>Plants need [[light]].</p>\n</existing_text>", $prompt);
         $this->assertStringEndsWith("<teacher_request>\nPhotosynthesis\n</teacher_request>", $prompt);
+        $this->assertStringContainsString(\mod_learningunit\local\ai_assistant::DISTRACTOR_MARKER, $prompt);
+    }
+
+    /**
+     * Wrong words of the AI go to the word bank; a word list added to the text is removed.
+     */
+    public function test_split_worksheet(): void {
+        $html = '<h4>Owls</h4><p>The [[owl]] hunts [[mice]].</p><h4>Wortbank</h4><ul><li>owl</li><li>mice</li></ul>'
+            . '<p><strong>DISTRACTORS:</strong> fox, <em>birds</em>; trees</p>';
+        [$text, $words] = \mod_learningunit\local\ai_assistant::split_worksheet($html);
+        $this->assertSame('<h4>Owls</h4><p>The [[owl]] hunts [[mice]].</p>', $text);
+        $this->assertSame(['fox', 'birds', 'trees'], $words);
+
+        [$text, $words] = \mod_learningunit\local\ai_assistant::split_worksheet('<p>A [[b]].</p><ul><li>c</li></ul>');
+        $this->assertSame('<p>A [[b]].</p><ul><li>c</li></ul>', $text);
+        $this->assertSame([], $words);
     }
 }
