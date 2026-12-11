@@ -475,3 +475,72 @@ function mod_learningunit_questions_in_use(array $questionids): bool {
         new qubaid_join('{learningunit_attempt} la', 'la.uniqueid')
     );
 }
+
+/**
+ * Serves files of questions shown in the print view of a page (question_rewrite_question_preview_urls).
+ *
+ * Only teachers who may manage the unit print; the question must be used by a block of this unit.
+ *
+ * @param context $previewcontext Module context of the unit.
+ * @param int $questionid Question id.
+ * @param context $filecontext Context of the question files.
+ * @param string $filecomponent Component of the files.
+ * @param string $filearea File area.
+ * @param array $args Remaining path: itemid, path, filename.
+ * @param bool $forcedownload Whether to force download.
+ * @param array $options Additional options.
+ */
+function mod_learningunit_question_preview_pluginfile(
+    $previewcontext,
+    $questionid,
+    $filecontext,
+    $filecomponent,
+    $filearea,
+    $args,
+    $forcedownload,
+    array $options = []
+): void {
+    global $DB;
+
+    if (!$previewcontext instanceof context_module) {
+        send_file_not_found();
+    }
+    [$context, $course, $cm] = get_context_info_array($previewcontext->id);
+    require_login($course, false, $cm);
+    require_capability('mod/learningunit:manage', $previewcontext);
+
+    // The question must belong to the context of the files.
+    $sql = 'SELECT q.id
+              FROM {question} q
+              JOIN {question_versions} qv ON qv.questionid = q.id
+              JOIN {question_bank_entries} qbe ON qbe.id = qv.questionbankentryid
+              JOIN {question_categories} qc ON qc.id = qbe.questioncategoryid
+             WHERE q.id = :id AND qc.contextid = :contextid';
+    if (!$DB->record_exists_sql($sql, ['id' => (int) $questionid, 'contextid' => $filecontext->id])) {
+        send_file_not_found();
+    }
+
+    // The question must be used on a page of this unit.
+    $unit = $DB->get_record('learningunit', ['id' => $cm->instance], '*', MUST_EXIST);
+    $manager = new \mod_learningunit\local\content_manager($unit, $previewcontext);
+    $references = new \mod_learningunit\local\question_blocks($previewcontext);
+    $used = false;
+    foreach ($manager->get_all_question_blocks() as $block) {
+        if ((int) $references->get_questionid((int) $block->id) === (int) $questionid) {
+            $used = true;
+            break;
+        }
+    }
+    if (!$used) {
+        send_file_not_found();
+    }
+
+    $itemid = (int) array_shift($args);
+    $filename = array_pop($args);
+    $filepath = $args ? '/' . implode('/', $args) . '/' : '/';
+    $file = get_file_storage()->get_file($filecontext->id, $filecomponent, $filearea, $itemid, $filepath, $filename);
+    if (!$file || $file->is_directory()) {
+        send_file_not_found();
+    }
+    send_stored_file($file, 0, 0, $forcedownload, $options);
+}

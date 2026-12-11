@@ -4,7 +4,7 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance runs through the Moodle AI subsystem
 (companion plugin `aiplacement_aiauthoring`). The unit works completely without AI.
 
-## Status: build 2026112238 (release 0.18.2, alpha) – stage 4 (worksheets and flashcards)
+## Status: build 2026112239 (release 0.19.0, alpha) – stage 4 (worksheets and flashcards)
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)
@@ -102,6 +102,14 @@ result is checked with the same rules before it is put into the editor. Workshee
 an image block. The SCORM player runs worksheets too: Cloze questions (short answer, numerical and drop-down
 fields) and drag and drop into text with a word bank (drag a word or click word and gap); after the check
 every field is marked green or red with its feedback.
+
+**Print a page**: in the editor overview every page has *Print page* and *Page with solution*. The print view
+shows all blocks of the page in their order: text, notes (framed), images, video links, worksheets with lines,
+flashcards as a table (backs only in the solution) and questions numbered as tasks. Multiple choice and true/false
+get boxes, matching gets a list of answers, Cloze and drag and drop into text get lines and a word bank, other
+types get answer lines; the solution ticks the boxes and fills in the answers (other types: Moodle's summary of
+the correct response). STACK questions are only named, they need Moodle. Files of questions are served through
+`mod_learningunit_question_preview_pluginfile` to teachers of the unit, only for questions used in it.
 
 ## Flashcards
 

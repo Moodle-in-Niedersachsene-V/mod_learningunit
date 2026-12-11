@@ -23,7 +23,58 @@
 
 .mod-learningunit-print-sheet {
     font-size: 1.1rem;
+    line-height: 1.6;
+}
+
+.mod-learningunit-print-sheet .mod-learningunit-print-worksheet,
+.mod-learningunit-print-sheet .mod-learningunit-print-question {
     line-height: 2.2;
+}
+
+.mod-learningunit-print-block {
+    margin-bottom: 1.25rem;
+    break-inside: avoid;
+}
+
+.mod-learningunit-print-note {
+    padding: 0.5rem 0.75rem;
+    border: 2px solid #666;
+    border-radius: 0.5rem;
+}
+
+.mod-learningunit-print-task {
+    font-weight: 700;
+}
+
+.mod-learningunit-print-blank:empty {
+    min-width: 8em;
+}
+
+.mod-learningunit-print-option {
+    line-height: 1.8;
+}
+
+.mod-learningunit-print-box {
+    font-size: 1.2em;
+}
+
+.mod-learningunit-print-line {
+    height: 2.2rem;
+    border-bottom: 1px solid #000;
+}
+
+.mod-learningunit-print-solution-box {
+    color: #0a5c36;
+}
+
+.mod-learningunit-print-cards td {
+    width: 50%;
+    height: 2.5rem;
+}
+
+.mod-learningunit-print-sheet img {
+    max-width: 100%;
+    height: auto;
 }
 
 .mod-learningunit-print-blank {

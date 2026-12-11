@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Print view of a worksheet: empty for learners on paper, or with the solution for teachers.
+ * Print view of a page or of one block: empty for learners on paper, or with the solution for teachers.
  *
  * @package    mod_learningunit
  * @copyright  2026 Moodle in Niedersachsen e. V.
@@ -23,13 +23,15 @@
  */
 
 require(__DIR__ . '/../../config.php');
+require_once($CFG->libdir . '/questionlib.php');
 
-use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
-use mod_learningunit\local\worksheet;
+use mod_learningunit\local\page_print;
+use mod_learningunit\local\question_blocks;
 
 $id = required_param('id', PARAM_INT);
-$blockid = required_param('blockid', PARAM_INT);
+$pageid = optional_param('pageid', 0, PARAM_INT);
+$blockid = optional_param('blockid', 0, PARAM_INT);
 $solution = optional_param('solution', 0, PARAM_BOOL);
 
 [$course, $cm] = get_course_and_cm_from_cmid($id, 'learningunit');
@@ -39,14 +41,16 @@ $context = context_module::instance($cm->id);
 require_capability('mod/learningunit:manage', $context);
 $unit = $DB->get_record('learningunit', ['id' => $cm->instance], '*', MUST_EXIST);
 $manager = new content_manager($unit, $context);
-$block = $manager->get_block($blockid);
-if ($block->type !== block_types::WORKSHEET) {
-    throw new moodle_exception('error:invalidblocktype', 'mod_learningunit');
+$block = null;
+if ($blockid) {
+    // The content manager only returns blocks of this unit.
+    $block = $manager->get_block($blockid);
+    $pageid = (int) $block->pageid;
 }
-$page = $manager->get_page((int) $block->pageid);
+$page = $manager->get_page($pageid);
 
-$url = new moodle_url('/mod/learningunit/print.php', ['id' => $cm->id, 'blockid' => $blockid, 'solution' => (int) $solution]);
-$PAGE->set_url($url);
+$params = ['id' => $cm->id, 'solution' => (int) $solution] + ($block ? ['blockid' => $blockid] : ['pageid' => $pageid]);
+$PAGE->set_url(new moodle_url('/mod/learningunit/print.php', $params));
 $PAGE->set_pagelayout('print');
 $title = format_string($unit->name) . ' – ' . format_string($page->title);
 $PAGE->set_title($title . ($solution ? ' – ' . get_string('worksheet:solution', 'mod_learningunit') : ''));
@@ -64,6 +68,11 @@ echo html_writer::tag('button', get_string('worksheet:printbutton', 'mod_learnin
     'class' => 'btn btn-primary me-2',
 ]);
 echo html_writer::link(
+    new moodle_url('/mod/learningunit/print.php', ['solution' => (int) !$solution] + $params),
+    get_string($solution ? 'print:withoutsolution' : 'worksheet:printsolution', 'mod_learningunit'),
+    ['class' => 'btn btn-secondary me-2']
+);
+echo html_writer::link(
     new moodle_url('/mod/learningunit/edit.php', ['id' => $cm->id]),
     get_string('back'),
     ['class' => 'btn btn-secondary']
@@ -75,9 +84,11 @@ echo html_writer::div(s(format_string($unit->name)) . ($solution ? ' – ' .
 if (!$solution) {
     echo html_writer::div(get_string('worksheet:printname', 'mod_learningunit'), 'mod-learningunit-print-name mb-3');
 }
-echo html_writer::div(
-    worksheet::print_html((string) $block->content, $context, (bool) $solution),
-    'mod-learningunit-print-sheet'
-);
+if ($block) {
+    $html = page_print::block_html($block, $context, new question_blocks($context), (bool) $solution);
+} else {
+    $html = page_print::page_html($manager, $context, $pageid, (bool) $solution);
+}
+echo html_writer::div($html, 'mod-learningunit-print-sheet');
 echo html_writer::end_div();
 echo $OUTPUT->footer();

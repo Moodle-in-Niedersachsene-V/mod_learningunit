@@ -140,6 +140,9 @@ final class edit_overview implements \renderable, \templatable {
                 'rulewarning' => page_rules::has_rule($page) && !page_rules::is_usable($page, $pageids),
                 'deleteurl' => $this->url('/mod/learningunit/edit.php', ['action' => 'deletepage', 'itemid' => $page->id]),
                 'previewurl' => $this->url('/mod/learningunit/view.php', ['pageid' => $page->id]),
+                'pageprinturl' => $blockdata ? $this->url('/mod/learningunit/print.php', ['pageid' => $page->id]) : '',
+                'pagesolutionurl' => $blockdata
+                    ? $this->url('/mod/learningunit/print.php', ['pageid' => $page->id, 'solution' => 1]) : '',
                 'upurl' => $this->action_url('pageup', $page->id),
                 'downurl' => $this->action_url('pagedown', $page->id),
                 'canup' => $index > 0,

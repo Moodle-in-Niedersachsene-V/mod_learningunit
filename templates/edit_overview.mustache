@@ -50,6 +50,7 @@
                 "rulewarning": false,
                 "deleteurl": "#",
                 "previewurl": "#",
+                "pageprinturl": "#", "pagesolutionurl": "#",
                 "upurl": "#",
                 "downurl": "#",
                 "canup": false,
@@ -86,6 +87,8 @@
                 <div class="d-flex flex-wrap gap-1">
                     <a class="btn btn-sm btn-outline-secondary" href="{{editurl}}">{{#str}}renamepage, mod_learningunit{{/str}}</a>
                     <a class="btn btn-sm btn-outline-secondary" href="{{previewurl}}">{{#str}}preview, mod_learningunit{{/str}}</a>
+                    {{#pageprinturl}}<a class="btn btn-sm btn-outline-secondary" href="{{pageprinturl}}">{{#str}}print:page, mod_learningunit{{/str}}</a>{{/pageprinturl}}
+                    {{#pagesolutionurl}}<a class="btn btn-sm btn-outline-secondary" href="{{pagesolutionurl}}">{{#str}}print:pagesolution, mod_learningunit{{/str}}</a>{{/pagesolutionurl}}
                     <a class="btn btn-sm btn-outline-secondary" href="{{ruleurl}}">{{#str}}editrule, mod_learningunit{{/str}}</a>
                     {{#canup}}<a class="btn btn-sm btn-outline-secondary" href="{{upurl}}">{{#str}}moveup, mod_learningunit{{/str}}</a>{{/canup}}
                     {{#candown}}<a class="btn btn-sm btn-outline-secondary" href="{{downurl}}">{{#str}}movedown, mod_learningunit{{/str}}</a>{{/candown}}
