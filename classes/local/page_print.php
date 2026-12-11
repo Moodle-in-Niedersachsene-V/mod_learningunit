@@ -84,6 +84,10 @@ final class page_print {
                 : \html_writer::div(get_string('print:questionmissing', 'mod_learningunit'), 'text-muted');
             return self::wrap(self::task_label($number) . $html, 'question');
         }
+        if ($type === block_types::GRAPH) {
+            $html = graph::render((string) $block->content, (new \moodle_url(graph::LIBRARY))->out(false), true);
+            return $html === '' ? '' : self::wrap($html, 'graph');
+        }
         if ($type === block_types::FLASHCARDS) {
             return self::wrap(self::flashcards_html((string) $block->content, $context, $solution), 'flashcards');
         }

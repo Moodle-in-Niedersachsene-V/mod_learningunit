@@ -139,6 +139,9 @@ $pageblocks = $manager->get_blocks($page->id);
 if (in_array(block_types::FLASHCARDS, array_column($pageblocks, 'type'), true)) {
     $PAGE->requires->js(new moodle_url('/mod/learningunit/scorm/flashcards.js'));
 }
+if (in_array(block_types::GRAPH, array_column($pageblocks, 'type'), true)) {
+    $PAGE->requires->js(new moodle_url('/mod/learningunit/scorm/graph.js'));
+}
 $renderable = new view_page(
     $cm,
     $pages,

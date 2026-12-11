@@ -26,6 +26,7 @@ require(__DIR__ . '/../../config.php');
 
 use mod_learningunit\form\block_form;
 use mod_learningunit\form\flashcards_block_form;
+use mod_learningunit\form\graph_block_form;
 use mod_learningunit\form\image_block_form;
 use mod_learningunit\form\question_block_form;
 use mod_learningunit\form\video_block_form;
@@ -36,6 +37,7 @@ use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
 use mod_learningunit\local\editor_options;
 use mod_learningunit\local\flashcards;
+use mod_learningunit\local\graph;
 use mod_learningunit\local\media_block;
 use mod_learningunit\local\question_blocks;
 use mod_learningunit\local\worksheet;
@@ -194,6 +196,43 @@ if ($type === block_types::WORKSHEET) {
         echo $OUTPUT->notification(get_string('ai:draftinserted', 'mod_learningunit'), 'info');
     }
     echo mod_learningunit_ai_button('text', ai_assistant::text_available($context), $aiparams);
+    $form->display();
+    echo $OUTPUT->footer();
+    exit;
+}
+
+if ($type === block_types::GRAPH) {
+    $settings = $block ? graph::decode((string) $block->content) : graph::defaults();
+    $form = new graph_block_form($url);
+    $form->set_data([
+        'id' => $cm->id,
+        'pageid' => $pageid,
+        'blockid' => $blockid,
+        'width' => $block->width ?? block_layout::FULL,
+        'template' => $settings['template'],
+        'caption' => $settings['caption'],
+        'term' => $settings['term'],
+        'compare' => $settings['compare'],
+        'sliders' => graph::format_sliders($settings['sliders']),
+        'points' => graph::format_points($settings['points']),
+        'draggable' => (int) $settings['draggable'],
+        'grid' => (int) $settings['grid'],
+        'xmin' => graph::number($settings['xmin']),
+        'xmax' => graph::number($settings['xmax']),
+        'ymin' => graph::number($settings['ymin']),
+        'ymax' => graph::number($settings['ymax']),
+    ]);
+    if ($form->is_cancelled()) {
+        redirect($returnurl);
+    }
+    if ($data = $form->get_data()) {
+        [$newsettings] = graph_block_form::to_settings($data);
+        $savedid = $blockid ?: $manager->add_block($pageid, block_types::GRAPH);
+        $manager->update_block($savedid, graph::encode($newsettings), FORMAT_PLAIN);
+        $manager->set_block_width($savedid, (int) $data->width);
+        redirect($returnurl);
+    }
+    echo $OUTPUT->header();
     $form->display();
     echo $OUTPUT->footer();
     exit;

@@ -277,7 +277,10 @@ final class package {
                 foreach ((array) ($block['files'] ?? []) as $file) {
                     self::import_file($dir, (array) $file, $context, $blockid, (int) $USER->id, $fs);
                 }
-                if ($type === block_types::FLASHCARDS) {
+                if ($type === block_types::GRAPH) {
+                    $content = graph::encode(graph::decode((string) ($block['content'] ?? '')));
+                    $manager->update_block($blockid, $content, FORMAT_PLAIN);
+                } else if ($type === block_types::FLASHCARDS) {
                     $deck = flashcards::decode((string) ($block['content'] ?? ''));
                     $manager->update_block($blockid, flashcards::encode($deck['cards'], $deck['shuffle']), FORMAT_PLAIN);
                 } else if (block_types::is_media($type)) {

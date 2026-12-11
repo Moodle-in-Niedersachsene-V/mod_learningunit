@@ -4,7 +4,7 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance runs through the Moodle AI subsystem
 (companion plugin `aiplacement_aiauthoring`). The unit works completely without AI.
 
-## Status: build 2026112239 (release 0.19.0, alpha) – stage 4 (worksheets and flashcards)
+## Status: build 2026112240 (release 0.20.0, alpha) – stage 4 (worksheets, flashcards, graphs)
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)
@@ -128,6 +128,23 @@ JavaScript without AMD and is used in Moodle and in the SCORM player alike; the 
 option to keep the existing cards (their fronts are sent so that the AI does not repeat them). The AI returns
 lines "front ; back"; numbering and other lines are dropped and every card is checked like a typed line. The
 cards are put into the form and only saved with the block.
+
+## Interactive graphs
+
+Block type *Interactive graph*, drawn with [JSXGraph](https://jsxgraph.org) 1.14.4 (MIT or LGPL-3.0, shipped
+in `thirdparty/jsxgraph`, see `thirdpartylibs.xml`; no external server). Templates:
+
+- **Function graph with sliders**: a term such as `a*(x-d)^2+e`, `m*x+n` or `a*sin(b*x)`; one slider per
+  parameter (name ; from ; to ; step ; start). Missing sliders are added when saving. Optional comparison graph
+  (for example `x^2`, dashed). Learners move the sliders and see the graph and the term with the current values.
+- **Line with slope triangle**: two draggable points (snap to whole numbers), slope triangle, slope and equation.
+- **Points in a coordinate system**: up to ten points, optionally draggable, with their coordinates.
+
+Visible range, grid and caption can be set. Terms are read by a small parser of our own (numbers, x, one-letter
+parameters, `+ - * / ^`, brackets, `sqrt sin cos tan abs exp ln log pi`, implicit multiplication); they are never
+run as code, in PHP (`classes/local/graph.php`, validation) or in the browser (`scorm/graph.js`). The script is
+plain JavaScript without AMD and loads JSXGraph through RequireJS in Moodle and as a plain script in SCORM packages
+(only packages with graphs contain JSXGraph). In the print view the graph is drawn with the start values.
 
 ## AI assistance (optional)
 

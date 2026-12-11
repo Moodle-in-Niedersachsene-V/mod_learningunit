@@ -55,6 +55,10 @@ $PAGE->set_pagelayout('print');
 $title = format_string($unit->name) . ' – ' . format_string($page->title);
 $PAGE->set_title($title . ($solution ? ' – ' . get_string('worksheet:solution', 'mod_learningunit') : ''));
 $PAGE->set_activity_record($unit);
+$printblocks = $block ? [$block] : $manager->get_blocks($pageid);
+if (in_array(mod_learningunit\local\block_types::GRAPH, array_column($printblocks, 'type'), true)) {
+    $PAGE->requires->js(new moodle_url('/mod/learningunit/scorm/graph.js'));
+}
 $PAGE->requires->js_init_code(
     "document.getElementById('mod-learningunit-printbutton').addEventListener('click', function() { window.print(); });"
 );

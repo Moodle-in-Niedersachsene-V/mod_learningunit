@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<libraries>
+    <library>
+        <location>thirdparty/jsxgraph</location>
+        <name>JSXGraph</name>
+        <description>Interactive geometry, function plotting and data visualization in the browser.</description>
+        <version>1.14.4</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/jsxgraph/jsxgraph</repository>
+        <copyrights>
+            <copyright>2008-2026 Matthias Ehmann, Michael Gerhaeuser, Carsten Miller, Bianca Valentin, Andreas Walter, Alfred Wassermann, Peter Wilfahrt</copyright>
+        </copyrights>
+    </library>
+</libraries>

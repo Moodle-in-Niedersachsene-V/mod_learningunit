@@ -46,6 +46,9 @@ final class scorm_export {
     /** @var array Files to put into the package: path in the package => stored_file or [string content]. */
     private array $files = [];
 
+    /** @var bool Whether a page has an interactive graph; then JSXGraph goes into the package. */
+    private bool $hasgraph = false;
+
     /** @var array Questions for the player, by key. */
     private array $questions = [];
 
@@ -131,6 +134,10 @@ final class scorm_export {
             'strings' => $this->player_strings(),
         ];
 
+        if ($this->hasgraph) {
+            $this->files['graph.js'] = [(string) file_get_contents($CFG->dirroot . '/mod/learningunit/scorm/graph.js')];
+            $this->files['jsxgraphcore.js'] = [(string) file_get_contents($CFG->dirroot . graph::LIBRARY)];
+        }
         $this->files['index.html'] = [$this->index_html($data, $sections)];
         $this->files['imsmanifest.xml'] = [$this->manifest_xml($data['title'])];
         $this->files['player.js'] = [(string) file_get_contents($CFG->dirroot . '/mod/learningunit/scorm/player.js')];
@@ -205,6 +212,10 @@ final class scorm_export {
         }
         if ($block->type === block_types::VIDEO) {
             return [$this->render_video($block), null];
+        }
+        if ($block->type === block_types::GRAPH) {
+            $this->hasgraph = true;
+            return [graph::render((string) $block->content, 'jsxgraphcore.js'), null];
         }
         if ($block->type === block_types::FLASHCARDS) {
             // Plain text of the cards, escaped; Moodle filters are not available in the package.
@@ -674,7 +685,8 @@ final class scorm_export {
             . '<span class="lu-status" aria-live="polite"></span><button type="button" class="lu-next"></button></div>'
             . '</main></div></div>'
             . '<script type="application/json" id="lu-data">' . $json . '</script>'
-            . '<script src="player.js"></script><script src="flashcards.js"></script></body></html>';
+            . '<script src="player.js"></script><script src="flashcards.js"></script>'
+            . ($this->hasgraph ? '<script src="graph.js"></script>' : '') . '</body></html>';
     }
 
     /**

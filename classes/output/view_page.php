@@ -20,6 +20,7 @@ use mod_learningunit\local\block_layout;
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
 use mod_learningunit\local\flashcards;
+use mod_learningunit\local\graph;
 use mod_learningunit\local\media_block;
 use mod_learningunit\local\navigation;
 use mod_learningunit\local\page_rules;
@@ -99,6 +100,13 @@ final class view_page implements \renderable, \templatable {
                     continue;
                 }
                 $blocks[] = ['isquestion' => true, 'html' => $html, 'width' => block_layout::clean($block->width)];
+                continue;
+            }
+            if ($block->type === block_types::GRAPH) {
+                $html = graph::render((string) $block->content, (new \moodle_url(graph::LIBRARY))->out(false));
+                if ($html !== '') {
+                    $blocks[] = ['isgraph' => true, 'html' => $html, 'width' => block_layout::clean($block->width)];
+                }
                 continue;
             }
             if ($block->type === block_types::FLASHCARDS) {

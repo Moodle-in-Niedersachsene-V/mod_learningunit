@@ -202,3 +202,54 @@
     background-color: #e8f5ee;
     border-radius: 0.75rem;
 }
+
+.path-mod-learningunit .lu-graph {
+    max-width: 640px;
+    margin: 0 0 1rem;
+}
+
+.path-mod-learningunit .lu-graph .lu-graph-board {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border: 1px solid #c9d3e0;
+    border-radius: 0.5rem;
+    touch-action: none;
+}
+
+.path-mod-learningunit .lu-graph .lu-graph-equation {
+    margin-top: 0.5rem;
+    font-size: 1.15rem;
+    font-weight: 600;
+}
+
+.path-mod-learningunit .lu-graph .lu-graph-sliders {
+    display: grid;
+    gap: 0.35rem;
+    margin-top: 0.5rem;
+}
+
+.path-mod-learningunit .lu-graph .lu-graph-slider {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+}
+
+.path-mod-learningunit .lu-graph .lu-graph-slider input {
+    flex: 1 1 auto;
+}
+
+.path-mod-learningunit .lu-graph .lu-graph-slidername {
+    min-width: 2.2rem;
+    font-weight: 600;
+}
+
+.path-mod-learningunit .lu-graph .lu-graph-slidervalue {
+    min-width: 3rem;
+    text-align: right;
+}
+
+.path-mod-learningunit .lu-graph figcaption {
+    margin-top: 0.4rem;
+    color: #5f6b7a;
+}
