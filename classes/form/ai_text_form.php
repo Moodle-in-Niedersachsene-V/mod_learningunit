@@ -48,6 +48,12 @@ class ai_text_form extends \moodleform {
 
         $mform->addElement('header', 'aiheader', get_string('ai:textheading', 'mod_learningunit', block_types::get_name($type)));
         $isworksheet = $type === block_types::WORKSHEET;
+        if ($type === block_types::GRAPH) {
+            ai_form_helper::add_request($mform, 'ai:graphrequest');
+            ai_form_helper::add_audience_and_material($mform);
+            $this->add_action_buttons(true, get_string('ai:createdraft', 'mod_learningunit'));
+            return;
+        }
         if ($type === block_types::FLASHCARDS) {
             ai_form_helper::add_request($mform, 'ai:flashcardsrequest');
             $counts = [];

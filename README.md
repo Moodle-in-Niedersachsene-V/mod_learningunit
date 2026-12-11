@@ -4,7 +4,7 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance runs through the Moodle AI subsystem
 (companion plugin `aiplacement_aiauthoring`). The unit works completely without AI.
 
-## Status: build 2026112240 (release 0.20.0, alpha) – stage 4 (worksheets, flashcards, graphs)
+## Status: build 2026112241 (release 0.21.0, alpha) – stage 4 (worksheets, flashcards, graphs)
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)
@@ -145,6 +145,17 @@ parameters, `+ - * / ^`, brackets, `sqrt sin cos tan abs exp ln log pi`, implici
 run as code, in PHP (`classes/local/graph.php`, validation) or in the browser (`scorm/graph.js`). The script is
 plain JavaScript without AMD and loads JSXGraph through RequireJS in Moodle and as a plain script in SCORM packages
 (only packages with graphs contain JSXGraph). In the print view the graph is drawn with the start values.
+
+**Tasks with a Check button** (optional): a task text above the graph and a target. Function graph: target
+points the graph must pass through (shown as green crosses). Line: a linear target term. Points: target positions
+(whole numbers). Learners press *Check* and get the feedback of the teacher or a default text. The form checks
+that the task can be solved with the slider steps or whole-number points (search over at most 100,000 slider
+states) and is not already solved at the start. Checking happens only in the browser; nothing is stored or graded,
+and the targets are part of the page (formative use only). *Page with solution* prints the graph in a solved state.
+
+**Graph with AI**: the teacher describes the graph and the task; the AI returns JSON with template, term, sliders,
+range, task and targets. The answer is cleaned like stored settings; missing sliders are added; a task that cannot
+be solved is dropped. The settings are put into the form and only saved with the block.
 
 ## AI assistance (optional)
 

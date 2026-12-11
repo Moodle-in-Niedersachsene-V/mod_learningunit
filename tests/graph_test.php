@@ -17,6 +17,7 @@
 namespace mod_learningunit;
 
 use mod_learningunit\form\graph_block_form;
+use mod_learningunit\local\ai_assistant;
 use mod_learningunit\local\block_types;
 use mod_learningunit\local\content_manager;
 use mod_learningunit\local\graph;
@@ -135,6 +136,64 @@ final class graph_test extends \advanced_testcase {
         $this->assertStringContainsString('class="lu-graph lu-graph-static"', $html);
         $this->assertStringContainsString('data-library="jsxgraphcore.js"', $html);
         $this->assertStringContainsString('<figcaption>Slope</figcaption>', $html);
+    }
+
+    /**
+     * Tasks: solved state, search for a solution, checks of the form.
+     */
+    public function test_tasks(): void {
+        $this->resetAfterTest();
+        $settings = ['targetpoints' => [['name' => 'S', 'x' => 2.0, 'y' => -1.0]]] + graph::defaults();
+        $this->assertTrue(graph::has_task($settings));
+        $this->assertFalse(graph::is_solved($settings));
+        $solved = graph::solve($settings);
+        $this->assertNotNull($solved);
+        $this->assertTrue(graph::is_solved($solved));
+
+        $line = ['template' => 'line', 'targetterm' => '2*x-1'] + graph::defaults();
+        $solvedline = graph::solve($line);
+        $this->assertNotNull($solvedline);
+        $this->assertTrue(graph::is_solved($solvedline));
+        $this->assertNull(graph::solve(['targetterm' => '0.3*x+0.1'] + $line));
+
+        $points = ['template' => 'points', 'points' => [['name' => 'A', 'x' => 0.0, 'y' => 0.0]],
+            'targetpoints' => [['name' => 'A', 'x' => 3.0, 'y' => 2.0]]] + graph::defaults();
+        $this->assertTrue(graph::is_solved(graph::solve($points)));
+
+        $data = ['template' => 'function', 'term' => 'a*(x-d)^2+e', 'sliders' => '', 'compare' => '',
+            'xmin' => '-6', 'xmax' => '6', 'ymin' => '-6', 'ymax' => '6', 'targetpoints' => 'S ; 2 ; -1'];
+        [$formsettings, $errors] = graph_block_form::to_settings($data);
+        $this->assertSame([], $errors);
+        $this->assertCount(1, $formsettings['targetpoints']);
+        [, $errors] = graph_block_form::to_settings(['targetpoints' => 'S ; 0 ; 0'] + $data);
+        $this->assertSame(get_string('graph:alreadysolved', 'mod_learningunit'), $errors['targetpoints']);
+        [, $errors] = graph_block_form::to_settings(['targetpoints' => 'S ; 0,05 ; 0,123'] + $data);
+        $this->assertSame(get_string('graph:notsolvable', 'mod_learningunit'), $errors['targetpoints']);
+        [, $errors] = graph_block_form::to_settings(['template' => 'line', 'points' => "A;-2;-1\nB;2;1", 'targetterm' => 'x^2']
+            + $data);
+        $this->assertSame(get_string('graph:notlinear', 'mod_learningunit'), $errors['targetterm']);
+    }
+
+    /**
+     * The AI answer becomes cleaned settings; an unsolvable task is dropped.
+     */
+    public function test_ai(): void {
+        $this->resetAfterTest();
+        $prompt = ai_assistant::build_graph_prompt('Parabola', 'Class 9', 'Page text');
+        $this->assertStringContainsString("<page_content>\nPage text\n</page_content>", $prompt);
+        $this->assertStringEndsWith("<teacher_request>\nParabola\n</teacher_request>", $prompt);
+
+        $answer = 'Here: {"template": "function", "term": "a*(x-d)^2+e", "task": "Move the vertex", '
+            . '"targetpoints": [{"name": "S", "x": 2, "y": -1}], "xmin": -6, "xmax": 6, "ymin": -6, "ymax": 6}';
+        $settings = ai_assistant::parse_graph($answer);
+        $this->assertSame(['a', 'd', 'e'], array_column($settings['sliders'], 'name'));
+        $this->assertCount(1, $settings['targetpoints']);
+        $this->assertSame('Move the vertex', $settings['task']);
+
+        $unsolvable = str_replace('"x": 2, "y": -1', '"x": 0.05, "y": 0.123', $answer);
+        $this->assertSame([], ai_assistant::parse_graph($unsolvable)['targetpoints']);
+        $this->assertNull(ai_assistant::parse_graph('no graph'));
+        $this->assertNull(ai_assistant::parse_graph('{"template": "line", "points": []}'));
     }
 
     /**

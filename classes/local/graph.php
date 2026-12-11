@@ -78,6 +78,11 @@ final class graph {
             'ymin' => -6,
             'ymax' => 6,
             'grid' => true,
+            'task' => '',
+            'targetpoints' => [],
+            'targetterm' => '',
+            'feedbackright' => '',
+            'feedbackwrong' => '',
         ];
     }
 
@@ -117,6 +122,21 @@ final class graph {
         }
         $settings['draggable'] = !empty($data['draggable']);
         $settings['grid'] = !empty($data['grid']);
+        foreach (['task' => 500, 'feedbackright' => 255, 'feedbackwrong' => 255] as $key => $max) {
+            $settings[$key] = \core_text::substr(trim(clean_param((string) ($data[$key] ?? ''), PARAM_TEXT)), 0, $max);
+        }
+        $settings['targetpoints'] = [];
+        $targets = is_array($data['targetpoints'] ?? null) ? $data['targetpoints'] : [];
+        foreach (array_slice($targets, 0, self::MAX_POINTS) as $point) {
+            $point = self::clean_point(is_array($point) ? $point : []);
+            if ($point) {
+                $settings['targetpoints'][] = $point;
+            }
+        }
+        $settings['targetterm'] = self::normalise_term((string) ($data['targetterm'] ?? ''));
+        if (self::check_term($settings['targetterm'], []) !== null) {
+            $settings['targetterm'] = '';
+        }
         foreach (['xmin', 'xmax', 'ymin', 'ymax'] as $key) {
             if (isset($data[$key]) && is_numeric($data[$key])) {
                 $settings[$key] = max(-1000, min(1000, (float) $data[$key]));
@@ -603,6 +623,144 @@ final class graph {
         return str_replace('.', get_string('decsep', 'langconfig'), $text);
     }
 
+    /** @var float Tolerance when checking a task. */
+    public const TOLERANCE = 1e-6;
+
+    /** @var int Most slider combinations tried when looking for a solution. */
+    public const MAX_TRIES = 100000;
+
+    /**
+     * Whether the graph has a task learners can check.
+     *
+     * @param array $settings Settings.
+     * @return bool
+     */
+    public static function has_task(array $settings): bool {
+        return match ($settings['template']) {
+            self::TEMPLATE_FUNCTION, self::TEMPLATE_POINTS => !empty($settings['targetpoints']),
+            self::TEMPLATE_LINE => ($settings['targetterm'] ?? '') !== '',
+            default => false,
+        };
+    }
+
+    /**
+     * Whether the state of the settings solves the task.
+     *
+     * @param array $settings Settings with slider values and point positions.
+     * @return bool
+     */
+    public static function is_solved(array $settings): bool {
+        if ($settings['template'] === self::TEMPLATE_FUNCTION) {
+            $values = array_column($settings['sliders'], 'value', 'name');
+            $tree = self::parse($settings['term'], array_keys($values));
+            foreach ($settings['targetpoints'] as $point) {
+                if (abs(self::evaluate($tree, ['x' => $point['x']] + $values) - $point['y']) > self::TOLERANCE) {
+                    return false;
+                }
+            }
+            return (bool) $settings['targetpoints'];
+        }
+        if ($settings['template'] === self::TEMPLATE_LINE) {
+            [$a, $b] = array_values($settings['points']) + [null, null];
+            if (!$a || !$b || abs($a['x'] - $b['x']) < self::TOLERANCE) {
+                return false;
+            }
+            $tree = self::parse($settings['targetterm'], []);
+            return abs(self::evaluate($tree, ['x' => $a['x']]) - $a['y']) <= self::TOLERANCE
+                && abs(self::evaluate($tree, ['x' => $b['x']]) - $b['y']) <= self::TOLERANCE;
+        }
+        $positions = [];
+        foreach ($settings['points'] as $point) {
+            $positions[$point['name']] = $point;
+        }
+        foreach ($settings['targetpoints'] as $target) {
+            $point = $positions[$target['name']] ?? null;
+            if (!$point || abs($point['x'] - $target['x']) > self::TOLERANCE || abs($point['y'] - $target['y']) > self::TOLERANCE) {
+                return false;
+            }
+        }
+        return (bool) $settings['targetpoints'];
+    }
+
+    /**
+     * Whether there are too many slider states to look for a solution.
+     *
+     * @param array $settings Settings.
+     * @return bool
+     */
+    public static function too_many_states(array $settings): bool {
+        if ($settings['template'] !== self::TEMPLATE_FUNCTION) {
+            return false;
+        }
+        $count = 1;
+        foreach ($settings['sliders'] as $slider) {
+            $count *= (int) floor(($slider['max'] - $slider['min']) / $slider['step'] + self::TOLERANCE) + 1;
+        }
+        return $count > self::MAX_TRIES;
+    }
+
+    /**
+     * The settings in a solved state: slider values or point positions that solve the task.
+     *
+     * Learners move points in whole steps and sliders in their steps, so only those states are tried.
+     *
+     * @param array $settings Settings.
+     * @return array|null Solved settings, or null if no solution was found (or there are too many states to try).
+     */
+    public static function solve(array $settings): ?array {
+        if (!self::has_task($settings)) {
+            return null;
+        }
+        if ($settings['template'] === self::TEMPLATE_POINTS) {
+            $targets = array_column($settings['targetpoints'], null, 'name');
+            foreach ($settings['points'] as $index => $point) {
+                if (isset($targets[$point['name']])) {
+                    $settings['points'][$index]['x'] = $targets[$point['name']]['x'];
+                    $settings['points'][$index]['y'] = $targets[$point['name']]['y'];
+                }
+            }
+            return self::is_solved($settings) ? $settings : null;
+        }
+        if ($settings['template'] === self::TEMPLATE_LINE) {
+            $tree = self::parse($settings['targetterm'], []);
+            $found = [];
+            for ($x = (int) ceil($settings['xmin']); $x <= (int) floor($settings['xmax']) && count($found) < 2; $x++) {
+                $y = self::evaluate($tree, ['x' => $x]);
+                if (is_finite($y) && abs($y - round($y)) <= self::TOLERANCE && $y >= $settings['ymin'] && $y <= $settings['ymax']) {
+                    $found[] = ['x' => (float) $x, 'y' => (float) round($y)];
+                }
+            }
+            if (count($found) < 2 || count($settings['points']) < 2) {
+                return null;
+            }
+            foreach ([0, 1] as $index) {
+                $settings['points'][$index] = ['name' => $settings['points'][$index]['name']] + $found[$index];
+            }
+            return self::is_solved($settings) ? $settings : null;
+        }
+        $choices = [];
+        $count = 1;
+        foreach ($settings['sliders'] as $slider) {
+            $steps = (int) floor(($slider['max'] - $slider['min']) / $slider['step'] + self::TOLERANCE);
+            $choices[] = $steps + 1;
+            $count *= $steps + 1;
+            if ($count > self::MAX_TRIES) {
+                return null;
+            }
+        }
+        for ($index = 0; $index < $count; $index++) {
+            $rest = $index;
+            foreach ($settings['sliders'] as $key => $slider) {
+                $settings['sliders'][$key]['value'] = $slider['min'] + ($rest % $choices[$key]) * $slider['step'];
+                $rest = intdiv($rest, $choices[$key]);
+            }
+            if (self::is_solved($settings)) {
+                return $settings;
+            }
+        }
+        return null;
+    }
+
     /**
      * Short description for the editor overview.
      *
@@ -625,18 +783,29 @@ final class graph {
      * @param string $content Stored content.
      * @param string $library Address of jsxgraphcore.js.
      * @param bool $static Whether to draw the start state without sliders (print view).
+     * @param bool $solution Whether to draw the solved state (print view with solution).
      * @return string HTML
      */
-    public static function render(string $content, string $library, bool $static = false): string {
+    public static function render(string $content, string $library, bool $static = false, bool $solution = false): string {
         $settings = self::decode($content);
         if ($settings['template'] === self::TEMPLATE_FUNCTION && $settings['term'] === '') {
             return '';
         }
+        if ($solution) {
+            $settings = self::solve($settings) ?? $settings;
+        }
+        $settings['hastask'] = self::has_task($settings);
+        if ($settings['template'] !== self::TEMPLATE_FUNCTION && !$static && $settings['hastask']) {
+            $settings['draggable'] = true;
+        }
         $strings = [];
-        foreach (['slope', 'equation', 'vertical', 'coordinates', 'boardlabel'] as $key) {
+        foreach (['slope', 'equation', 'vertical', 'coordinates', 'boardlabel', 'check', 'right', 'wrong'] as $key) {
             $strings[$key] = get_string('graph:js_' . $key, 'mod_learningunit');
         }
         $caption = $settings['caption'] !== '' ? \html_writer::tag('figcaption', s($settings['caption'])) : '';
+        if ($settings['task'] !== '') {
+            $caption = \html_writer::div(s($settings['task']), 'lu-graph-task') . $caption;
+        }
         $fallback = \html_writer::tag('noscript', s(self::preview($content)));
         return \html_writer::tag('figure', $caption . $fallback, [
             'class' => 'lu-graph' . ($static ? ' lu-graph-static' : ''),

@@ -85,7 +85,7 @@ final class page_print {
             return self::wrap(self::task_label($number) . $html, 'question');
         }
         if ($type === block_types::GRAPH) {
-            $html = graph::render((string) $block->content, (new \moodle_url(graph::LIBRARY))->out(false), true);
+            $html = graph::render((string) $block->content, (new \moodle_url(graph::LIBRARY))->out(false), true, $solution);
             return $html === '' ? '' : self::wrap($html, 'graph');
         }
         if ($type === block_types::FLASHCARDS) {

@@ -89,6 +89,29 @@ class graph_block_form extends \moodleform {
         $mform->addHelpButton('draggable', 'graph:draggable', 'mod_learningunit');
         $mform->hideIf('draggable', 'template', 'neq', graph::TEMPLATE_POINTS);
 
+        $mform->addElement('header', 'taskheader', get_string('graph:taskheader', 'mod_learningunit'));
+        $mform->addElement('textarea', 'task', get_string('graph:task', 'mod_learningunit'), ['rows' => 2, 'cols' => 60]);
+        $mform->setType('task', PARAM_TEXT);
+        $mform->addHelpButton('task', 'graph:task', 'mod_learningunit');
+        $mform->addElement('textarea', 'targetpoints', get_string('graph:targetpoints', 'mod_learningunit'), [
+            'rows' => 3,
+            'cols' => 40,
+            'class' => 'font-monospace',
+        ]);
+        $mform->setType('targetpoints', PARAM_RAW);
+        $mform->addHelpButton('targetpoints', 'graph:targetpoints', 'mod_learningunit');
+        $mform->hideIf('targetpoints', 'template', 'eq', graph::TEMPLATE_LINE);
+        $mform->addElement('text', 'targetterm', get_string('graph:targetterm', 'mod_learningunit'), ['size' => 30]);
+        $mform->setType('targetterm', PARAM_RAW_TRIMMED);
+        $mform->addHelpButton('targetterm', 'graph:targetterm', 'mod_learningunit');
+        $mform->hideIf('targetterm', 'template', 'neq', graph::TEMPLATE_LINE);
+        foreach (['feedbackright', 'feedbackwrong'] as $key) {
+            $mform->addElement('text', $key, get_string('graph:' . $key, 'mod_learningunit'), ['size' => 60]);
+            $mform->setType($key, PARAM_TEXT);
+        }
+        $mform->addHelpButton('feedbackright', 'graph:feedbackright', 'mod_learningunit');
+
+        $mform->addElement('header', 'displayheader', get_string('graph:displayheader', 'mod_learningunit'));
         $range = [];
         foreach (['xmin', 'xmax', 'ymin', 'ymax'] as $key) {
             $range[] = $mform->createElement('text', $key, get_string('graph:' . $key, 'mod_learningunit'), ['size' => 5]);
@@ -124,6 +147,11 @@ class graph_block_form extends \moodleform {
             'points' => [],
             'term' => '',
             'compare' => '',
+            'task' => (string) ($data['task'] ?? ''),
+            'feedbackright' => (string) ($data['feedbackright'] ?? ''),
+            'feedbackwrong' => (string) ($data['feedbackwrong'] ?? ''),
+            'targetpoints' => [],
+            'targetterm' => '',
         ];
         foreach (['xmin', 'xmax', 'ymin', 'ymax'] as $key) {
             $value = str_replace(',', '.', trim((string) ($data[$key] ?? '')));
@@ -170,7 +198,67 @@ class graph_block_form extends \moodleform {
                 $errors['points'] = get_string('required');
             }
         }
+        if (!$errors) {
+            self::task_settings($data, $settings, $errors);
+        }
         return [$settings, $errors];
+    }
+
+    /**
+     * Reads the task and checks that learners can solve it and have not solved it at the start.
+     *
+     * @param array $data Submitted data.
+     * @param array $settings Settings, the targets are added.
+     * @param array $errors Errors by field.
+     */
+    private static function task_settings(array $data, array &$settings, array &$errors): void {
+        if ($settings['template'] === graph::TEMPLATE_LINE) {
+            $settings['targetterm'] = graph::normalise_term((string) ($data['targetterm'] ?? ''));
+            if ($settings['targetterm'] === '') {
+                return;
+            }
+            if ($error = graph::check_term($settings['targetterm'], [])) {
+                $errors['targetterm'] = $error;
+                return;
+            }
+            $tree = graph::parse($settings['targetterm'], []);
+            $values = array_map(fn(int $x): float => graph::evaluate($tree, ['x' => $x]), [0, 1, 2]);
+            if (abs($values[0] - 2 * $values[1] + $values[2]) > graph::TOLERANCE) {
+                $errors['targetterm'] = get_string('graph:notlinear', 'mod_learningunit');
+                return;
+            }
+            $field = 'targetterm';
+        } else {
+            $parsed = graph::parse_points((string) ($data['targetpoints'] ?? ''));
+            if ($parsed['errors']) {
+                $errors['targetpoints'] = implode('<br>', array_map('s', $parsed['errors']));
+                return;
+            }
+            $settings['targetpoints'] = $parsed['points'];
+            if (!$settings['targetpoints']) {
+                return;
+            }
+            $names = array_column($settings['points'], 'name');
+            if (
+                $settings['template'] === graph::TEMPLATE_POINTS
+                && array_diff(array_column($settings['targetpoints'], 'name'), $names)
+            ) {
+                $errors['targetpoints'] = get_string('graph:unknowntarget', 'mod_learningunit');
+                return;
+            }
+            $whole = fn(array $point): bool => floor($point['x']) == $point['x'] && floor($point['y']) == $point['y'];
+            $notwhole = array_filter($settings['targetpoints'], fn(array $point): bool => !$whole($point));
+            if ($settings['template'] === graph::TEMPLATE_POINTS && $notwhole) {
+                $errors['targetpoints'] = get_string('graph:wholenumbers', 'mod_learningunit');
+                return;
+            }
+            $field = 'targetpoints';
+        }
+        if (graph::is_solved($settings)) {
+            $errors[$field] = get_string('graph:alreadysolved', 'mod_learningunit');
+        } else if (!graph::too_many_states($settings) && graph::solve($settings) === null) {
+            $errors[$field] = get_string('graph:notsolvable', 'mod_learningunit');
+        }
     }
 
     /**

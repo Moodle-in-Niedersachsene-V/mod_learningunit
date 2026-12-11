@@ -67,7 +67,8 @@ if ($blockid) {
     }
     $type = $block->type;
 }
-if ($mode === 'text' && !block_types::is_text($type) && !in_array($type, [block_types::WORKSHEET, block_types::FLASHCARDS], true)) {
+$aitypes = [block_types::WORKSHEET, block_types::FLASHCARDS, block_types::GRAPH];
+if ($mode === 'text' && !block_types::is_text($type) && !in_array($type, $aitypes, true)) {
     throw new moodle_exception('error:invalidblocktype', 'mod_learningunit');
 }
 if ($mode === 'image' || $mode === 'svg') {
@@ -140,6 +141,38 @@ function mod_learningunit_ai_page(moodleform $form, string $error = ''): void {
     $form->display();
     echo $OUTPUT->footer();
     exit;
+}
+
+if ($mode === 'text' && $type === block_types::GRAPH) {
+    $form = new ai_text_form($url, ['type' => $type]);
+    $form->set_data(['id' => $cm->id, 'pageid' => $pageid, 'blockid' => $blockid]);
+    if ($form->is_cancelled()) {
+        redirect($returnurl);
+    }
+    $error = '';
+    if ($data = $form->get_data()) {
+        try {
+            $prompt = ai_assistant::build_graph_prompt(
+                ai_assistant::clean_request($data->request),
+                (string) $data->audience,
+                !empty($data->usepage) ? ai_assistant::page_material($manager, $pageid, $blockid) : '',
+            );
+            $settings = ai_assistant::parse_graph(ai_assistant::generate_text($context, $prompt));
+            if ($settings === null) {
+                throw new moodle_exception('ai:invalidgraph', 'mod_learningunit');
+            }
+            ai_assistant::store_draft($cm->id, 'text', [
+                'settings' => $settings,
+                'pageid' => $pageid,
+                'blockid' => $blockid,
+                'type' => $type,
+            ]);
+            redirect(new moodle_url($blockurl, ['aidraft' => 1]));
+        } catch (moodle_exception $e) {
+            $error = $e->getMessage();
+        }
+    }
+    mod_learningunit_ai_page($form, $error);
 }
 
 if ($mode === 'text' && $type === block_types::FLASHCARDS) {

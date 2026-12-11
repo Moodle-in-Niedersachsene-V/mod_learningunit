@@ -762,3 +762,36 @@ figcaption,
     margin-top: 0.4rem;
     color: #5f6b7a;
 }
+
+.lu-graph .lu-graph-task {
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+}
+
+.lu-graph .lu-graph-check {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 0.6rem;
+}
+
+.lu-graph .lu-graph-feedback.lu-graph-right {
+    color: #0f5132;
+    font-weight: 600;
+}
+
+.lu-graph .lu-graph-feedback.lu-graph-wrong {
+    color: #842029;
+}
+
+.lu-graph .lu-graph-checkbutton {
+    padding: 0.5rem 1.2rem;
+    font: inherit;
+    font-weight: 600;
+    color: #fff;
+    cursor: pointer;
+    background: var(--lu-accent, #0f6cbf);
+    border: 0;
+    border-radius: 999px;
+}

@@ -294,6 +294,218 @@
 
     var counter = 0;
 
+    var TOLERANCE = 1e-6;
+
+    /**
+     * Function graph with sliders.
+     *
+     * @param {Object} ctx Board, settings, output and helpers.
+     * @returns {Function|null} Checks the task.
+     */
+    var drawFunction = function(ctx) {
+        var cfg = ctx.cfg;
+        var values = {};
+        cfg.sliders.forEach(function(slider) {
+            values[slider.name] = slider.value;
+        });
+        var names = cfg.sliders.map(function(slider) {
+            return slider.name;
+        });
+        var tree;
+        var compare = null;
+        try {
+            tree = parse(cfg.term, names);
+            compare = cfg.compare ? parse(cfg.compare, []) : null;
+        } catch (e) {
+            return null;
+        }
+        if (compare) {
+            ctx.board.create('functiongraph', [function(x) {
+                return evaluate(compare, {x: x});
+            }], {strokeColor: '#888888', dash: 2, strokeWidth: 2, highlight: false});
+        }
+        ctx.board.create('functiongraph', [function(x) {
+            return evaluate(tree, Object.assign({}, values, {x: x}));
+        }], {strokeColor: '#0f6cbf', strokeWidth: 3, highlight: false});
+        (cfg.targetpoints || []).forEach(function(point) {
+            ctx.board.create('point', [point.x, point.y], {
+                name: point.name, fixed: true, face: 'x', size: 5, strokeColor: '#198754', highlight: false
+            });
+        });
+        var show = function() {
+            ctx.output.textContent = 'f(x) = ' + substitute(cfg.term, values, ctx.decsep);
+        };
+        cfg.sliders.forEach(function(slider) {
+            var row = element('label', 'lu-graph-slider');
+            var name = element('span', 'lu-graph-slidername');
+            name.textContent = slider.name + ' =';
+            var input = element('input', '');
+            input.type = 'range';
+            input.min = slider.min;
+            input.max = slider.max;
+            input.step = slider.step;
+            input.value = slider.value;
+            var number = element('output', 'lu-graph-slidervalue');
+            number.textContent = format(slider.value, ctx.decsep);
+            input.addEventListener('input', function() {
+                values[slider.name] = parseFloat(input.value);
+                number.textContent = format(values[slider.name], ctx.decsep);
+                ctx.board.update();
+                show();
+                ctx.changed();
+            });
+            row.appendChild(name);
+            row.appendChild(input);
+            row.appendChild(number);
+            ctx.controls.appendChild(row);
+        });
+        show();
+        return function() {
+            return (cfg.targetpoints || []).length > 0 && cfg.targetpoints.every(function(point) {
+                return Math.abs(evaluate(tree, Object.assign({}, values, {x: point.x})) - point.y) <= TOLERANCE;
+            });
+        };
+    };
+
+    /**
+     * Line through two points with a slope triangle.
+     *
+     * @param {Object} ctx Board, settings, output and helpers.
+     * @param {Array} points The two points.
+     * @returns {Function|null} Checks the task.
+     */
+    var drawLine = function(ctx, points) {
+        var a = points[0];
+        var b = points[1];
+        var decsep = ctx.decsep;
+        var board = ctx.board;
+        var green = {strokeColor: '#198754', dash: 2, highlight: false};
+        board.create('line', [a, b], {strokeColor: '#0f6cbf', strokeWidth: 3, highlight: false});
+        var corner = board.create('point', [function() {
+            return b.X();
+        }, function() {
+            return a.Y();
+        }], {visible: false});
+        board.create('segment', [a, corner], green);
+        board.create('segment', [corner, b], green);
+        board.create('text', [function() {
+            return (a.X() + b.X()) / 2;
+        }, function() {
+            return a.Y();
+        }, function() {
+            return 'Δx = ' + format(b.X() - a.X(), decsep);
+        }], {anchorX: 'middle', anchorY: 'top', color: '#198754'});
+        board.create('text', [function() {
+            return b.X();
+        }, function() {
+            return (a.Y() + b.Y()) / 2;
+        }, function() {
+            return ' Δy = ' + format(b.Y() - a.Y(), decsep);
+        }], {anchorX: 'left', color: '#198754'});
+        var show = function() {
+            var dx = b.X() - a.X();
+            var dy = b.Y() - a.Y();
+            ctx.output.textContent = '';
+            if (Math.abs(dx) < 1e-9) {
+                ctx.output.textContent = ctx.str.vertical.replace('{x}', format(a.X(), decsep));
+                return;
+            }
+            var m = dy / dx;
+            var n = a.Y() - m * a.X();
+            var slope = format(dy, decsep) + '/' + format(dx, decsep);
+            var equation = 'y = ' + format(m, decsep) + 'x' + (Math.abs(n) < 1e-9 ? ''
+                : (n < 0 ? ' − ' : ' + ') + format(Math.abs(n), decsep));
+            [ctx.str.slope.replace('{m}', slope + ' = ' + format(m, decsep)), equation].forEach(function(text) {
+                var row = element('div', '');
+                row.textContent = text;
+                ctx.output.appendChild(row);
+            });
+        };
+        [a, b].forEach(function(point) {
+            point.on('drag', function() {
+                show();
+                ctx.changed();
+            });
+        });
+        show();
+        if (!ctx.cfg.targetterm) {
+            return null;
+        }
+        var target;
+        try {
+            target = parse(ctx.cfg.targetterm, []);
+        } catch (e) {
+            return null;
+        }
+        return function() {
+            return Math.abs(b.X() - a.X()) > TOLERANCE && [a, b].every(function(point) {
+                return Math.abs(evaluate(target, {x: point.X()}) - point.Y()) <= TOLERANCE;
+            });
+        };
+    };
+
+    /**
+     * Points in a coordinate system.
+     *
+     * @param {Object} ctx Board, settings, output and helpers.
+     * @param {Array} points The points.
+     * @returns {Function|null} Checks the task.
+     */
+    var drawPoints = function(ctx, points) {
+        var show = function() {
+            ctx.output.textContent = ctx.str.coordinates + ' ' + points.map(function(point) {
+                return point.name + '(' + format(point.X(), ctx.decsep) + ' | ' + format(point.Y(), ctx.decsep) + ')';
+            }).join(', ');
+        };
+        points.forEach(function(point) {
+            point.on('drag', function() {
+                show();
+                ctx.changed();
+            });
+        });
+        show();
+        var targets = ctx.cfg.targetpoints || [];
+        if (!targets.length) {
+            return null;
+        }
+        return function() {
+            return targets.every(function(target) {
+                return points.some(function(point) {
+                    return point.name === target.name && Math.abs(point.X() - target.x) <= TOLERANCE
+                        && Math.abs(point.Y() - target.y) <= TOLERANCE;
+                });
+            });
+        };
+    };
+
+    /**
+     * Button to check the task and its feedback.
+     *
+     * @param {Object} ctx Settings, strings and the place for the button.
+     * @param {Function} solved Checks the task.
+     */
+    var addCheck = function(ctx, solved) {
+        var row = element('div', 'lu-graph-check');
+        var button = element('button', 'btn btn-primary lu-graph-checkbutton');
+        button.type = 'button';
+        button.textContent = ctx.str.check;
+        var feedback = element('div', 'lu-graph-feedback');
+        feedback.setAttribute('aria-live', 'polite');
+        button.addEventListener('click', function() {
+            var right = solved();
+            feedback.className = 'lu-graph-feedback ' + (right ? 'lu-graph-right' : 'lu-graph-wrong');
+            feedback.textContent = right ? (ctx.cfg.feedbackright || ctx.str.right)
+                : (ctx.cfg.feedbackwrong || ctx.str.wrong);
+        });
+        ctx.changed = function() {
+            feedback.textContent = '';
+            feedback.className = 'lu-graph-feedback';
+        };
+        row.appendChild(button);
+        row.appendChild(feedback);
+        ctx.root.insertBefore(row, ctx.root.querySelector('figcaption'));
+    };
+
     /**
      * Draws one graph.
      *
@@ -308,24 +520,31 @@
         } catch (e) {
             return;
         }
-        var decsep = root.getAttribute('data-decsep') || '.';
         var isstatic = root.getAttribute('data-static') === '1';
         counter++;
         var box = element('div', 'lu-graph-board jxgbox');
         box.id = 'lu-graph-board-' + counter;
         box.setAttribute('role', 'img');
-        box.setAttribute('aria-label', cfg.caption || str.boardlabel);
-        var output = element('div', 'lu-graph-equation');
-        output.setAttribute('aria-live', 'polite');
-        var controls = element('div', 'lu-graph-sliders');
+        box.setAttribute('aria-label', cfg.caption || cfg.task || str.boardlabel);
         var caption = root.querySelector('figcaption');
+        var ctx = {
+            cfg: cfg,
+            str: str,
+            root: root,
+            decsep: root.getAttribute('data-decsep') || '.',
+            output: element('div', 'lu-graph-equation'),
+            controls: element('div', 'lu-graph-sliders'),
+            changed: function() {
+                return null;
+            }
+        };
+        ctx.output.setAttribute('aria-live', 'polite');
         root.insertBefore(box, caption);
-        root.insertBefore(output, caption);
+        root.insertBefore(ctx.output, caption);
         if (!isstatic) {
-            root.insertBefore(controls, caption);
+            root.insertBefore(ctx.controls, caption);
         }
-
-        var board = JXG.JSXGraph.initBoard(box.id, {
+        ctx.board = JXG.JSXGraph.initBoard(box.id, {
             boundingbox: [cfg.xmin, cfg.ymax, cfg.xmax, cfg.ymin],
             axis: true,
             grid: !!cfg.grid,
@@ -337,133 +556,31 @@
             showInfobox: !isstatic
         });
 
+        var solved = null;
         if (cfg.template === 'function') {
-            var values = {};
-            cfg.sliders.forEach(function(slider) {
-                values[slider.name] = slider.value;
-            });
-            var names = cfg.sliders.map(function(slider) {
-                return slider.name;
-            });
-            var tree;
-            var compare = null;
-            try {
-                tree = parse(cfg.term, names);
-                compare = cfg.compare ? parse(cfg.compare, []) : null;
-            } catch (e) {
-                return;
-            }
-            if (compare) {
-                board.create('functiongraph', [function(x) {
-                    return evaluate(compare, {x: x});
-                }], {strokeColor: '#888888', dash: 2, strokeWidth: 2, highlight: false});
-            }
-            board.create('functiongraph', [function(x) {
-                var scope = Object.assign({}, values, {x: x});
-                return evaluate(tree, scope);
-            }], {strokeColor: '#0f6cbf', strokeWidth: 3, highlight: false});
-            var show = function() {
-                output.textContent = 'f(x) = ' + substitute(cfg.term, values, decsep);
-            };
-            cfg.sliders.forEach(function(slider) {
-                var row = element('label', 'lu-graph-slider');
-                var name = element('span', 'lu-graph-slidername');
-                name.textContent = slider.name + ' =';
-                var input = element('input', '');
-                input.type = 'range';
-                input.min = slider.min;
-                input.max = slider.max;
-                input.step = slider.step;
-                input.value = slider.value;
-                var number = element('output', 'lu-graph-slidervalue');
-                number.textContent = format(slider.value, decsep);
-                input.addEventListener('input', function() {
-                    values[slider.name] = parseFloat(input.value);
-                    number.textContent = format(values[slider.name], decsep);
-                    board.update();
-                    show();
+            solved = drawFunction(ctx);
+        } else {
+            var points = cfg.points.map(function(point) {
+                return ctx.board.create('point', [point.x, point.y], {
+                    name: point.name,
+                    snapToGrid: true,
+                    snapSizeX: 1,
+                    snapSizeY: 1,
+                    fixed: isstatic || (cfg.template === 'points' && !cfg.draggable),
+                    size: 4,
+                    strokeColor: '#b02a37',
+                    fillColor: '#b02a37'
                 });
-                row.appendChild(name);
-                row.appendChild(input);
-                row.appendChild(number);
-                controls.appendChild(row);
             });
-            show();
-            return;
+            if (cfg.template === 'line' && points.length >= 2) {
+                solved = drawLine(ctx, points);
+            } else {
+                solved = drawPoints(ctx, points);
+            }
         }
-
-        var attributes = {
-            snapToGrid: true,
-            snapSizeX: 1,
-            snapSizeY: 1,
-            fixed: isstatic || (cfg.template === 'points' && !cfg.draggable),
-            size: 4,
-            strokeColor: '#b02a37',
-            fillColor: '#b02a37'
-        };
-        var points = cfg.points.map(function(point) {
-            return board.create('point', [point.x, point.y], Object.assign({name: point.name}, attributes));
-        });
-
-        if (cfg.template === 'line' && points.length >= 2) {
-            var a = points[0];
-            var b = points[1];
-            board.create('line', [a, b], {strokeColor: '#0f6cbf', strokeWidth: 3, highlight: false});
-            var corner = board.create('point', [function() {
-                return b.X();
-            }, function() {
-                return a.Y();
-            }], {visible: false});
-            board.create('segment', [a, corner], {strokeColor: '#198754', dash: 2, highlight: false});
-            board.create('segment', [corner, b], {strokeColor: '#198754', dash: 2, highlight: false});
-            board.create('text', [function() {
-                return (a.X() + b.X()) / 2;
-            }, function() {
-                return a.Y();
-            }, function() {
-                return 'Δx = ' + format(b.X() - a.X(), decsep);
-            }], {anchorX: 'middle', anchorY: 'top', color: '#198754'});
-            board.create('text', [function() {
-                return b.X();
-            }, function() {
-                return (a.Y() + b.Y()) / 2;
-            }, function() {
-                return ' Δy = ' + format(b.Y() - a.Y(), decsep);
-            }], {anchorX: 'left', color: '#198754'});
-            var line = function() {
-                var dx = b.X() - a.X();
-                var dy = b.Y() - a.Y();
-                if (Math.abs(dx) < 1e-9) {
-                    output.textContent = str.vertical.replace('{x}', format(a.X(), decsep));
-                    return;
-                }
-                var m = dy / dx;
-                var n = a.Y() - m * a.X();
-                var slope = format(dy, decsep) + '/' + format(dx, decsep);
-                var equation = 'y = ' + format(m, decsep) + 'x' + (Math.abs(n) < 1e-9 ? ''
-                    : (n < 0 ? ' − ' : ' + ') + format(Math.abs(n), decsep));
-                output.textContent = '';
-                [str.slope.replace('{m}', slope + ' = ' + format(m, decsep)), equation].forEach(function(text) {
-                    var row = element('div', '');
-                    row.textContent = text;
-                    output.appendChild(row);
-                });
-            };
-            a.on('drag', line);
-            b.on('drag', line);
-            line();
-            return;
+        if (solved && !isstatic) {
+            addCheck(ctx, solved);
         }
-
-        var list = function() {
-            output.textContent = str.coordinates + ' ' + points.map(function(point) {
-                return point.name + '(' + format(point.X(), decsep) + ' | ' + format(point.Y(), decsep) + ')';
-            }).join(', ');
-        };
-        points.forEach(function(point) {
-            point.on('drag', list);
-        });
-        list();
     };
 
     /**

@@ -203,6 +203,14 @@ if ($type === block_types::WORKSHEET) {
 
 if ($type === block_types::GRAPH) {
     $settings = $block ? graph::decode((string) $block->content) : graph::defaults();
+    // Settings suggested on ai.php are put into the form; they are saved with the form.
+    $graphdraft = $aidraft ? ai_assistant::get_draft($cm->id, 'text') : null;
+    $draftinserted = $graphdraft && (int) $graphdraft['pageid'] === $pageid && (int) $graphdraft['blockid'] === $blockid
+        && $graphdraft['type'] === $type && is_array($graphdraft['settings'] ?? null);
+    if ($draftinserted) {
+        $settings = graph::decode((string) json_encode($graphdraft['settings']));
+        ai_assistant::clear_draft($cm->id, 'text');
+    }
     $form = new graph_block_form($url);
     $form->set_data([
         'id' => $cm->id,
@@ -217,6 +225,11 @@ if ($type === block_types::GRAPH) {
         'points' => graph::format_points($settings['points']),
         'draggable' => (int) $settings['draggable'],
         'grid' => (int) $settings['grid'],
+        'task' => $settings['task'],
+        'targetpoints' => graph::format_points($settings['targetpoints']),
+        'targetterm' => $settings['targetterm'],
+        'feedbackright' => $settings['feedbackright'],
+        'feedbackwrong' => $settings['feedbackwrong'],
         'xmin' => graph::number($settings['xmin']),
         'xmax' => graph::number($settings['xmax']),
         'ymin' => graph::number($settings['ymin']),
@@ -233,6 +246,10 @@ if ($type === block_types::GRAPH) {
         redirect($returnurl);
     }
     echo $OUTPUT->header();
+    if ($draftinserted) {
+        echo $OUTPUT->notification(get_string('graph:draftinserted', 'mod_learningunit'), 'info');
+    }
+    echo mod_learningunit_ai_button('text', ai_assistant::text_available($context), $aiparams);
     $form->display();
     echo $OUTPUT->footer();
     exit;

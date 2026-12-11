@@ -253,3 +253,25 @@
     margin-top: 0.4rem;
     color: #5f6b7a;
 }
+
+.path-mod-learningunit .lu-graph .lu-graph-task {
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+}
+
+.path-mod-learningunit .lu-graph .lu-graph-check {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 0.6rem;
+}
+
+.path-mod-learningunit .lu-graph .lu-graph-feedback.lu-graph-right {
+    color: #0f5132;
+    font-weight: 600;
+}
+
+.path-mod-learningunit .lu-graph .lu-graph-feedback.lu-graph-wrong {
+    color: #842029;
+}
