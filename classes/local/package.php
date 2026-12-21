@@ -280,6 +280,9 @@ final class package {
                 if ($type === block_types::GRAPH) {
                     $content = graph::encode(graph::decode((string) ($block['content'] ?? '')));
                     $manager->update_block($blockid, $content, FORMAT_PLAIN);
+                } else if ($type === block_types::TEXTENTRY) {
+                    $content = textentry::encode(textentry::decode((string) ($block['content'] ?? '')));
+                    $manager->update_block($blockid, $content, FORMAT_PLAIN);
                 } else if ($type === block_types::FLASHCARDS) {
                     $deck = flashcards::decode((string) ($block['content'] ?? ''));
                     $manager->update_block($blockid, flashcards::encode($deck['cards'], $deck['shuffle']), FORMAT_PLAIN);

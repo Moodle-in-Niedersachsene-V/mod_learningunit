@@ -123,6 +123,7 @@ function learningunit_delete_instance($id) {
         $DB->delete_records_select('learningunit_block', "pageid $insql", $params);
     }
     $DB->delete_records('learningunit_progress', ['learningunitid' => $id]);
+    \mod_learningunit\local\textentry::delete_for_unit((int) $id);
     $DB->delete_records('learningunit_page', ['learningunitid' => $id]);
     $DB->delete_records('learningunit', ['id' => $id]);
     return true;
@@ -184,7 +185,20 @@ function mod_learningunit_get_completion_active_rule_descriptions($cm) {
  */
 function learningunit_extend_settings_navigation(settings_navigation $settingsnav, navigation_node $node): void {
     $cm = $settingsnav->get_page()->cm;
-    if (!$cm || !has_capability('mod/learningunit:manage', $cm->context)) {
+    if (!$cm) {
+        return;
+    }
+    if (has_capability('mod/learningunit:reviewtexts', $cm->context)) {
+        $node->add(
+            get_string('textentry:overview', 'mod_learningunit'),
+            new moodle_url('/mod/learningunit/texts.php', ['id' => $cm->id]),
+            navigation_node::TYPE_SETTING,
+            null,
+            'mod_learningunit_texts',
+            new pix_icon('i/report', '')
+        );
+    }
+    if (!has_capability('mod/learningunit:manage', $cm->context)) {
         return;
     }
     $node->add(
@@ -302,6 +316,7 @@ function learningunit_reset_userdata($data) {
             (new attempt_manager($unit, context_module::instance($cm->id)))->delete_all_attempts();
         }
         $DB->delete_records('learningunit_progress', ['learningunitid' => $unit->id]);
+        \mod_learningunit\local\textentry::delete_for_unit((int) $unit->id);
         learningunit_grade_item_update($unit, 'reset');
     }
     return [[

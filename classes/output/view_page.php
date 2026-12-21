@@ -24,6 +24,7 @@ use mod_learningunit\local\graph;
 use mod_learningunit\local\media_block;
 use mod_learningunit\local\navigation;
 use mod_learningunit\local\page_rules;
+use mod_learningunit\local\textentry;
 
 /**
  * One page of a learning unit as learners see it.
@@ -50,6 +51,8 @@ final class view_page implements \renderable, \templatable {
      * @param bool $canattempt Whether the user may answer questions.
      * @param bool $nextlocked Whether the next page waits for the questions of this page.
      * @param navigation|null $navigation Navigation of the user; null for free navigation.
+     * @param \stdClass[] $texts Saved texts of the user in the free text blocks, block id => record.
+     * @param bool $printmode Whether the page is shown for printing.
      */
     public function __construct(
         /** @var \cm_info The course module. */
@@ -74,6 +77,10 @@ final class view_page implements \renderable, \templatable {
         private readonly bool $nextlocked = false,
         /** @var navigation|null Navigation of the user; null for free navigation. */
         private readonly ?navigation $navigation = null,
+        /** @var \stdClass[] Saved texts of the user, block id => record. */
+        private readonly array $texts = [],
+        /** @var bool Whether the page is shown for printing. */
+        private readonly bool $printmode = false,
     ) {
     }
 
@@ -90,6 +97,7 @@ final class view_page implements \renderable, \templatable {
         $count = count($pageids);
 
         $blocks = [];
+        $textforms = [];
         foreach ($this->blocks as $block) {
             if (block_types::has_question($block->type)) {
                 $html = $this->questionhtml[(int) $block->id] ?? '';
@@ -106,6 +114,15 @@ final class view_page implements \renderable, \templatable {
                 $html = graph::render((string) $block->content, (new \moodle_url(graph::LIBRARY))->out(false));
                 if ($html !== '') {
                     $blocks[] = ['isgraph' => true, 'html' => $html, 'width' => block_layout::clean($block->width)];
+                }
+                continue;
+            }
+            if ($block->type === block_types::TEXTENTRY) {
+                $blockid = (int) $block->id;
+                $html = textentry::render($block, $this->texts[$blockid] ?? null, $this->canattempt, (int) $this->cm->id);
+                $blocks[] = ['istextentry' => true, 'html' => $html, 'width' => block_layout::clean($block->width)];
+                if ($this->canattempt) {
+                    $textforms[] = ['formid' => textentry::form_id($blockid)];
                 }
                 continue;
             }
@@ -171,7 +188,7 @@ final class view_page implements \renderable, \templatable {
         $hasnext = !$nextlocked && $next !== page_rules::END;
         return [
             'toc' => $toc,
-            'hastoc' => $count > 1,
+            'hastoc' => $count > 1 && !$this->printmode,
             'pagetitle' => format_string($this->page->title, true, ['context' => $context]),
             'pagenumber' => $position + 1,
             'pagecount' => $count,
@@ -192,6 +209,17 @@ final class view_page implements \renderable, \templatable {
             'islast' => $next === page_rules::END,
             'endreached' => $navigation->has_reached_end(),
             'canmanage' => $this->canmanage,
+            'textforms' => $textforms,
+            'savepdfhelp' => $output->help_icon('savepdf', 'mod_learningunit'),
+            'savepdfurl' => (new \moodle_url('/mod/learningunit/view.php', [
+                'id' => $this->cm->id,
+                'pageid' => $current,
+                'print' => 1,
+            ]))->out(false),
+            'printmode' => $this->printmode,
+            'pageurl' => $this->page_url($current),
+            'unitname' => format_string($this->cm->name, true, ['context' => $context]),
+            'textaction' => (new \moodle_url('/mod/learningunit/savetext.php'))->out(false),
             'editurl' => (new \moodle_url('/mod/learningunit/edit.php', ['id' => $this->cm->id]))->out(false),
         ];
     }

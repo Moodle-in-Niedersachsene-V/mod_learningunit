@@ -50,13 +50,17 @@ final class block_types {
     /** @var string Interactive graph drawn with JSXGraph. */
     public const GRAPH = 'graph';
 
+    /** @var string Free text field: learners write a text that the teacher can read and comment on. */
+    public const TEXTENTRY = 'textentry';
+
     /**
      * All block types available in this version.
      *
      * @return string[]
      */
     public static function all(): array {
-        return [self::TEXT, self::NOTE, self::IMAGE, self::VIDEO, self::QUESTION, self::WORKSHEET, self::FLASHCARDS, self::GRAPH];
+        return [self::TEXT, self::NOTE, self::IMAGE, self::VIDEO, self::QUESTION, self::WORKSHEET, self::FLASHCARDS, self::GRAPH,
+            self::TEXTENTRY];
     }
 
     /**

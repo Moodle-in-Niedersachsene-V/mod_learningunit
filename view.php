@@ -33,6 +33,8 @@ use mod_learningunit\output\view_page;
 
 $id = required_param('id', PARAM_INT);
 $pageid = optional_param('pageid', 0, PARAM_INT);
+// Print view of the page with the own entries; the browser can save it as PDF.
+$printmode = optional_param('print', 0, PARAM_BOOL);
 
 [$course, $cm] = get_course_and_cm_from_cmid($id, 'learningunit');
 require_login($course, true, $cm);
@@ -76,6 +78,9 @@ if (!$pages) {
 
 $page = $pageid ? $manager->get_page($pageid) : reset($pages);
 $PAGE->set_url('/mod/learningunit/view.php', ['id' => $cm->id, 'pageid' => $page->id]);
+if ($printmode) {
+    $PAGE->set_pagelayout('print');
+}
 
 $canattempt = !isguestuser() && has_capability('mod/learningunit:attempt', $context);
 $progress = new progress($unit);
@@ -142,6 +147,23 @@ if (in_array(block_types::FLASHCARDS, array_column($pageblocks, 'type'), true)) 
 if (in_array(block_types::GRAPH, array_column($pageblocks, 'type'), true)) {
     $PAGE->requires->js(new moodle_url('/mod/learningunit/scorm/graph.js'));
 }
+$texts = [];
+foreach ($pageblocks as $pageblock) {
+    if ($pageblock->type === block_types::TEXTENTRY && $canattempt) {
+        $texts[(int) $pageblock->id] = \mod_learningunit\local\textentry::get_text((int) $pageblock->id, (int) $USER->id);
+    }
+}
+if ($texts) {
+    $PAGE->requires->js(new moodle_url('/mod/learningunit/js/textentry.js'));
+}
+if ($printmode) {
+    // Graphs and formulas are drawn first; then the print dialogue opens.
+    $PAGE->requires->js_init_code(
+        "var p = function() { window.print(); };" .
+        "document.querySelectorAll('.mod-learningunit-printnow').forEach(function(b) { b.addEventListener('click', p); });" .
+        "window.setTimeout(p, 800);"
+    );
+}
 $renderable = new view_page(
     $cm,
     $pages,
@@ -153,7 +175,9 @@ $renderable = new view_page(
     array_values($slots),
     $canattempt,
     $nextlocked,
-    $navigation
+    $navigation,
+    array_filter($texts),
+    (bool) $printmode
 );
 
 echo $OUTPUT->header();

@@ -170,6 +170,7 @@ final class content_manager {
         foreach ($this->get_blocks($page->id) as $block) {
             $this->delete_block_files($block->id);
             (new question_blocks($this->context))->delete_reference($block->id);
+            textentry::delete_for_block((int) $block->id);
         }
         $DB->delete_records('learningunit_block', ['pageid' => $page->id]);
         $DB->delete_records('learningunit_progress', ['pageid' => $page->id]);
@@ -367,6 +368,7 @@ final class content_manager {
         $block = $this->get_block($blockid);
         $this->delete_block_files($block->id);
         (new question_blocks($this->context))->delete_reference($block->id);
+        textentry::delete_for_block((int) $block->id);
         $DB->delete_records('learningunit_block', ['id' => $block->id]);
         $this->renumber('learningunit_block', ['pageid' => $block->pageid]);
         $this->trigger_event('blockdeleted', $block->id);

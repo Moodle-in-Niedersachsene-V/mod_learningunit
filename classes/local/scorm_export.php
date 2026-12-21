@@ -217,6 +217,9 @@ final class scorm_export {
             $this->hasgraph = true;
             return [graph::render((string) $block->content, 'jsxgraphcore.js'), null];
         }
+        if ($block->type === block_types::TEXTENTRY) {
+            return [textentry::render_scorm((string) $block->content, $blockkey), null];
+        }
         if ($block->type === block_types::FLASHCARDS) {
             // Plain text of the cards, escaped; Moodle filters are not available in the package.
             return [flashcards::render((string) $block->content, fn(string $text): string => s($text)), null];
@@ -647,7 +650,8 @@ final class scorm_export {
     private function player_strings(): array {
         $keys = ['scormcheck', 'scormcorrect', 'scormpartial', 'scormwrong', 'scormnext', 'scormprevious', 'scormend',
             'scormlocked', 'scormyouranswer', 'scormchoose', 'tableofcontents', 'scormscore', 'scormskipped', 'scormtrue',
-            'scormfalse', 'scormpageof', 'scormgap', 'scormwordbank', 'scormwordbankhint', 'worksheet:checkcase'];
+            'scormfalse', 'scormpageof', 'scormgap', 'scormwordbank', 'scormwordbankhint', 'worksheet:checkcase', 'savepdf',
+            'textentry:scormsaved', 'textentry:scormtoolong'];
         $strings = [];
         foreach ($keys as $key) {
             $strings[$key] = get_string($key, 'mod_learningunit');
@@ -682,7 +686,9 @@ final class scorm_export {
             . '<main class="lu-main"><div class="lu-card">'
             . $sections
             . '</div><div class="lu-nav"><button type="button" class="lu-prev"></button>'
-            . '<span class="lu-status" aria-live="polite"></span><button type="button" class="lu-next"></button></div>'
+            . '<span class="lu-status" aria-live="polite"></span>'
+            . '<button type="button" class="lu-print">' . s($data['strings']['savepdf']) . '</button>'
+            . '<button type="button" class="lu-next"></button></div>'
             . '</main></div></div>'
             . '<script type="application/json" id="lu-data">' . $json . '</script>'
             . '<script src="player.js"></script><script src="flashcards.js"></script>'

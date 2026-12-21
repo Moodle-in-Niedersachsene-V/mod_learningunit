@@ -30,7 +30,8 @@
     * pagecount - Number of pages
     * progress - Viewed pages in percent
     * viewedcount, relevantcount - Viewed pages and pages on the way of the learner (without skipped pages)
-    * blocks - Blocks with istext, isnote, ismedia, isquestion, html and width (columns of twelve)
+    * blocks - Blocks with istext, isnote, ismedia, isgraph, isflashcards, isquestion, istextentry, html and width
+      (columns of twelve)
     * hasblocks - Whether the page has blocks
     * hasquestions - Whether the page contains questions the user can answer
     * formaction, sesskey, slots - Response form of the question engine
@@ -38,6 +39,9 @@
     * islast - Whether the unit ends after this page
     * endreached - Whether the learner has reached the end of the unit
     * canmanage, editurl - Link to the editor
+    * textforms, textaction - Forms that save the texts of free text blocks, outside the response form
+    * savepdfhelp, savepdfurl - Help icon and link of the print view, which the browser can save as PDF
+    * printmode, pageurl, unitname - Print view: print button, link back to the page and name of the unit
 
     Example context (json):
     {
@@ -71,18 +75,25 @@
         "islast": false,
         "endreached": false,
         "canmanage": true,
-        "editurl": "#"
+        "editurl": "#",
+        "textforms": [{"formid": "mod-learningunit-textform-7"}],
+        "textaction": "#",
+        "savepdfhelp": "",
+        "savepdfurl": "#",
+        "printmode": false,
+        "pageurl": "#",
+        "unitname": "Plants"
     }
 }}
 <div class="mod-learningunit-view">
     {{#canmanage}}
-        <div class="d-flex justify-content-end mb-3">
+        <div class="d-flex justify-content-end mb-3 d-print-none">
             <a class="btn btn-secondary" href="{{editurl}}">{{#str}}editunit, mod_learningunit{{/str}}</a>
         </div>
     {{/canmanage}}
     <div class="row">
     {{#hastoc}}
-    <div class="col-lg-3 mb-3">
+    <div class="col-lg-3 mb-3 d-print-none">
         <details class="mod-learningunit-toc card" open>
             <summary class="card-header fw-bold">{{#str}}tableofcontents, mod_learningunit{{/str}}</summary>
             <nav aria-label="{{#str}}tableofcontents, mod_learningunit{{/str}}">
@@ -107,8 +118,16 @@
         </details>
     </div>
     {{/hastoc}}
-    <div class="{{#hastoc}}col-lg-9{{/hastoc}}{{^hastoc}}col-12{{/hastoc}}">
-    <div class="mb-3">
+    <div class="{{#hastoc}}col-lg-9{{/hastoc}}{{^hastoc}}col-12{{/hastoc}} mod-learningunit-maincol">
+    {{#printmode}}
+    <div class="d-flex flex-wrap gap-2 mb-3 d-print-none">
+        <button type="button" class="btn btn-primary mod-learningunit-printnow">{{#str}}worksheet:printbutton, mod_learningunit{{/str}}</button>
+        <a class="btn btn-secondary" href="{{pageurl}}">{{#str}}back{{/str}}</a>
+    </div>
+    <p class="text-muted mb-1">{{unitname}}</p>
+    {{/printmode}}
+    {{^printmode}}
+    <div class="mb-3 d-print-none">
         <div class="d-flex justify-content-between small text-muted mb-1">
             <span>{{#str}}pageof, mod_learningunit, {"number": {{pagenumber}}, "count": {{pagecount}} }{{/str}}</span>
             <span>{{#str}}progressviewed, mod_learningunit, {"viewed": {{viewedcount}}, "count": {{relevantcount}} }{{/str}}</span>
@@ -117,6 +136,7 @@
             <div class="progress-bar" style="width: {{progress}}%"></div>
         </div>
     </div>
+    {{/printmode}}
     {{#hasquestions}}
     <form id="responseform" method="post" action="{{formaction}}" enctype="multipart/form-data" autocomplete="off">
         <input type="hidden" name="sesskey" value="{{sesskey}}">
@@ -150,6 +170,9 @@
                     {{#isquestion}}
                         <div class="mod-learningunit-block mod-learningunit-question mb-3">{{{html}}}</div>
                     {{/isquestion}}
+                    {{#istextentry}}
+                        <div class="mod-learningunit-block mod-learningunit-textblock mb-3">{{{html}}}</div>
+                    {{/istextentry}}
                 </div>
             {{/blocks}}
             </div>
@@ -161,11 +184,17 @@
     {{#hasquestions}}
     </form>
     {{/hasquestions}}
-    <nav class="d-flex justify-content-between flex-wrap gap-2 mt-3" aria-label="{{#str}}pagenavigation, mod_learningunit{{/str}}">
-        <div>
+    {{#textforms}}
+    <form id="{{formid}}" method="post" action="{{textaction}}" class="mod-learningunit-textform"></form>
+    {{/textforms}}
+    {{^printmode}}
+    <nav class="d-flex justify-content-between flex-wrap gap-2 mt-3 d-print-none" aria-label="{{#str}}pagenavigation, mod_learningunit{{/str}}">
+        <div class="d-flex flex-wrap align-items-center gap-2">
             {{#hasprev}}
                 <a class="btn btn-secondary" href="{{prevurl}}">{{#str}}previouspage, mod_learningunit{{/str}}</a>
             {{/hasprev}}
+            <a class="btn btn-outline-secondary mod-learningunit-savepdf" href="{{savepdfurl}}">{{#str}}savepdf, mod_learningunit{{/str}}</a>
+            {{{savepdfhelp}}}
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
             {{#nextlocked}}
@@ -182,6 +211,7 @@
             {{/islast}}
         </div>
     </nav>
+    {{/printmode}}
     </div>
     </div>
 </div>

@@ -31,7 +31,9 @@
     var keys = pages.map(function(page) {
         return page.key;
     });
-    var state = {viewed: [], answers: {}, current: keys[0] || null};
+    var state = {viewed: [], answers: {}, current: keys[0] || null, texts: {}};
+    // Texts of the free text blocks did not fit into the saved data of the LMS.
+    var textsTooLong = false;
 
     // SCORM 1.2 API of the LMS, if there is one.
     var api = null;
@@ -52,6 +54,7 @@
                 state.viewed = saved.v;
                 state.answers = saved.a || {};
                 state.current = keys.indexOf(saved.c) >= 0 ? saved.c : state.current;
+                state.texts = saved.t && typeof saved.t === 'object' ? saved.t : {};
             }
         } catch (e) {
             // Saved data that cannot be read is ignored.
@@ -184,11 +187,68 @@
         }
         api.LMSSetValue('cmi.core.lesson_status', nav.ended ? 'completed' : 'incomplete');
         api.LMSSetValue('cmi.core.lesson_location', state.current || '');
-        var saved = JSON.stringify({v: state.viewed, a: state.answers, c: state.current});
+        // SCORM 1.2 allows 4096 characters; long texts are left out so that progress and answers are kept.
+        var saved = JSON.stringify({v: state.viewed, a: state.answers, c: state.current, t: state.texts});
+        textsTooLong = false;
+        if (saved.length > 4000) {
+            textsTooLong = Object.keys(state.texts).length > 0;
+            saved = JSON.stringify({v: state.viewed, a: state.answers, c: state.current});
+        }
         if (saved.length <= 4000) {
             api.LMSSetValue('cmi.suspend_data', saved);
         }
         api.LMSCommit('');
+    };
+
+    // Free text blocks: the text is kept in the saved data of the LMS and, as a copy, in the browser.
+    var storageKey = function(key) {
+        return 'mod_learningunit:' + (data.title || '') + ':' + key;
+    };
+    var setupTextentry = function(box) {
+        var key = box.getAttribute('data-key');
+        var field = box.querySelector('textarea');
+        var print = box.querySelector('.lu-printtext');
+        var info = box.querySelector('.lu-textstatus');
+        if (!key || !field) {
+            return;
+        }
+        var text = typeof state.texts[key] === 'string' ? state.texts[key] : '';
+        if (text === '') {
+            try {
+                text = window.localStorage.getItem(storageKey(key)) || '';
+            } catch (e) {
+                text = '';
+            }
+        }
+        field.value = text;
+        print.textContent = text;
+        var timer = 0;
+        var store = function() {
+            var value = field.value;
+            print.textContent = value;
+            if (value === '') {
+                delete state.texts[key];
+            } else {
+                state.texts[key] = value;
+            }
+            try {
+                window.localStorage.setItem(storageKey(key), value);
+            } catch (e) {
+                // Without browser storage the text is only kept by the LMS.
+            }
+            report(navigation());
+            var message = api ? str['textentry:scormsaved'] : '';
+            info.textContent = textsTooLong ? str['textentry:scormtoolong'] : message;
+        };
+        field.addEventListener('input', function() {
+            print.textContent = field.value;
+            window.clearTimeout(timer);
+            timer = window.setTimeout(store, 1500);
+        });
+        field.addEventListener('change', function() {
+            window.clearTimeout(timer);
+            store();
+        });
     };
 
     // Questions.
@@ -878,6 +938,12 @@
         } catch (error) {
             showError(error);
         }
+    });
+    document.querySelectorAll('.lu-textentry[data-key]').forEach(setupTextentry);
+    document.querySelectorAll('.lu-print').forEach(function(button) {
+        button.addEventListener('click', function() {
+            window.print();
+        });
     });
     window.addEventListener('beforeunload', function() {
         if (api) {

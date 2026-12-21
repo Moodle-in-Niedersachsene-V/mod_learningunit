@@ -4,7 +4,7 @@ Activity module of Moodle in Niedersachsen e. V.: self-contained learning units 
 Teachers build units by hand; optional AI assistance runs through the Moodle AI subsystem
 (companion plugin `aiplacement_aiauthoring`). The unit works completely without AI.
 
-## Status: build 2026112241 (release 0.21.0, alpha) – stage 4 (worksheets, flashcards, graphs)
+## Status: build 2026112242 (release 0.22.0, alpha) – stage 4 (worksheets, flashcards, graphs, free text)
 
 - Activity "Learning unit" with name, description, maximum grade and the completion rule **View all pages**
   (Moodle's completion by grade and pass grade work as well)
@@ -30,6 +30,7 @@ Teachers build units by hand; optional AI assistance runs through the Moodle AI 
     Without a matching player learners see a link.
   - **Question**: a question from the **question bank of the learning unit** (module context, link
     *Question bank* in the activity navigation); all Moodle question types that work in a quiz
+  - **Free text field**: learners write their own text; teachers read it and give feedback (see below)
 - Columns: every block has a width (full, two thirds, half, one third); blocks fill rows one after
   another, on small screens they stack
 - Learner view: one page at a time, table of contents, progress bar, previous/next navigation; questions use the behaviour
@@ -48,8 +49,8 @@ Teachers build units by hand; optional AI assistance runs through the Moodle AI 
 - Completion rules: *View all pages* and *Reach the end of the unit* (last page, or a page whose rule leads
   to the end; skipped pages are not needed)
 - One attempt per learner; marks of all question blocks are scaled to the maximum grade and written to the gradebook
-- Backup and restore (pages, blocks, files, question bank and question references; progress and attempts with
-  user data), course reset, privacy API (progress, attempts, answers via the question engine)
+- Backup and restore (pages, blocks, files, question bank and question references; progress, attempts and texts
+  with user data), course reset, privacy API (progress, attempts, answers via the question engine, texts)
 - Editor hints: missing picture, missing licence, missing video link, and pictures in text blocks that are
   loaded from other servers (for example after copying text from a website)
 - Events for every change of the content
@@ -157,6 +158,30 @@ and the targets are part of the page (formative use only). *Page with solution* 
 range, task and targets. The answer is cleaned like stored settings; missing sliders are added; a task that cannot
 be solved is dropped. The settings are put into the form and only saved with the block.
 
+## Free text fields
+
+Block type *Free text field*: learners write their own text (answer in full sentences, summary, reflection).
+Settings: task (plain text), hint in the empty field, size (3 to 20 lines) and an optional limit of characters
+(at most 20,000). The text is saved per learner in `learningunit_text`, in the background (button, when the field
+is left, after ten seconds without typing, and before the learner leaves the page); without JavaScript the form
+still works. The field belongs to its own form outside the response form of the questions. Words and characters
+are counted below the field. Texts are not graded.
+
+**Texts of the learners** (`texts.php`, capability `mod/learningunit:reviewtexts`): for each free text field all
+learners of the selected group with their text, time and word count. Below each text the teacher writes feedback;
+the learner sees it under the field. Separate groups are respected. All texts of a field can be printed or saved
+as PDF. Course reset and the privacy API delete the texts.
+
+In SCORM packages the text is kept in `cmi.suspend_data` (SCORM 1.2 allows 4,096 characters; if the texts do not
+fit, progress and answers are saved without them and the learner is told) and as a copy in the browser storage.
+
+## Save page as PDF
+
+Below every page learners find *Save page as PDF*. It opens the page with Moodle's print layout (no menus) and the
+print dialogue of the browser: blocks, saved answers, own texts (in full, not cut by the field), all flashcards as
+a list and graphs. *Save as PDF* in the print dialogue keeps the page as a file. Unsaved texts are saved first.
+SCORM packages have the same button.
+
 ## AI assistance (optional)
 
 Only shown when `aiplacement_aiauthoring` is installed and enabled, a provider offers the action and the
@@ -205,6 +230,7 @@ Copy the folder `learningunit` to `mod/` (Moodle 5.1 and later: `public/mod/`) a
 | `mod/learningunit:addinstance` | Course | editingteacher, manager |
 | `mod/learningunit:attempt` | Module | student, teacher, editingteacher, manager |
 | `mod/learningunit:manage` | Module | editingteacher, manager |
+| `mod/learningunit:reviewtexts` | Module | teacher, editingteacher, manager (RISK_PERSONAL, RISK_SPAM) |
 | `mod/learningunit:view` | Module | guest, student, teacher, editingteacher, manager |
 
 ## Security
@@ -217,6 +243,10 @@ Copy the folder `learningunit` to `mod/` (Moodle 5.1 and later: `public/mod/`) a
   video links must be absolute `http`/`https` URLs.
 - Flashcards are stored as JSON with plain text (`PARAM_TEXT`), escaped with `s()` before the course filters
   run; the strings for the script are passed in an escaped data attribute.
+- Texts of free text fields and the feedback are plain text (`PARAM_NOTAGS`, control characters removed, length
+  limited) and always printed with `s()`. Saving checks login, session key, `mod/learningunit:attempt`, that the
+  block belongs to the unit and that the learner may open its page. Feedback checks
+  `mod/learningunit:reviewtexts`, the session key and that the learner is visible to the teacher (groups).
 - AI: no provider is called directly; all checks (placement, capability, action, provider, course/activity
   setting, AI policy) are done by `aiplacement_aiauthoring`. AI answers are untrusted: text is reduced to an
   allow-list of tags without attributes and passed through `clean_text()`; questions are plain text, escaped
@@ -226,8 +256,11 @@ Copy the folder `learningunit` to `mod/` (Moodle 5.1 and later: `public/mod/`) a
 ## Privacy
 
 The plugin stores which pages a user has viewed and when (`learningunit_progress`) and one attempt per user
-with the marks (`learningunit_attempt`); the answers are stored by the question engine. Export and deletion
-are handled by the privacy API.
+with the marks (`learningunit_attempt`); the answers are stored by the question engine. Texts of free text
+fields are stored with the feedback of the teacher and the teacher who wrote it (`learningunit_text`); teachers
+with `mod/learningunit:reviewtexts` can read them. Export and deletion are handled by the privacy API; when a
+teacher's data is deleted, the feedback stays with the learner without its author. Course reset and backups
+without user data leave the texts out.
 
 AI requests, the AI answers and the acceptance of the AI usage policy are stored by the Moodle AI subsystem,
 not by this plugin. Requests are sent to the external AI provider configured by the site; do not enter

@@ -27,6 +27,7 @@
     * viewurl - URL of the learner view
     * questionbankurl - URL of the question bank of the unit
     * copyquestionsurl, exporturl, importurl, scormurl - URLs to copy questions, export, import and SCORM export
+    * textsurl - URL of the texts of the learners, empty without the capability
 
     Example context (json):
     {
@@ -37,6 +38,7 @@
         "exporturl": "#",
         "importurl": "#",
         "scormurl": "#",
+        "textsurl": "#",
         "viewurl": "#",
         "pages": [
             {
@@ -72,6 +74,9 @@
         <a class="btn btn-primary" href="{{addpageurl}}">{{#str}}addpage, mod_learningunit{{/str}}</a>
         <a class="btn btn-secondary" href="{{viewurl}}">{{#str}}previewunit, mod_learningunit{{/str}}</a>
         <a class="btn btn-secondary" href="{{questionbankurl}}">{{#str}}questionbank, mod_learningunit{{/str}}</a>
+        {{#textsurl}}
+        <a class="btn btn-secondary" href="{{textsurl}}">{{#str}}textentry:overview, mod_learningunit{{/str}}</a>
+        {{/textsurl}}
         <a class="btn btn-outline-secondary" href="{{copyquestionsurl}}">{{#str}}copyquestions, mod_learningunit{{/str}}</a>
         <a class="btn btn-outline-secondary" href="{{exporturl}}">{{#str}}exportpackage, mod_learningunit{{/str}}</a>
         <a class="btn btn-outline-secondary" href="{{importurl}}">{{#str}}importpackage, mod_learningunit{{/str}}</a>

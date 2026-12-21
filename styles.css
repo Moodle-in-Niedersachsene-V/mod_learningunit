@@ -275,3 +275,56 @@
 .path-mod-learningunit .lu-graph .lu-graph-feedback.lu-graph-wrong {
     color: #842029;
 }
+
+.mod-learningunit-textentry-task {
+    white-space: normal;
+}
+
+.mod-learningunit-textentry-printtext {
+    min-height: 4rem;
+    white-space: pre-wrap;
+    padding: 0.5rem;
+    border: 1px solid #999;
+    border-radius: 0.25rem;
+}
+
+.mod-learningunit-texts .mod-learningunit-learnertext-body {
+    padding: 0.75rem;
+    background-color: #f8f9fa;
+    border-radius: 0.25rem;
+}
+
+.lu-fc-printlist {
+    display: none;
+}
+
+@media print {
+    .mod-learningunit-view .que .im-controls,
+    .mod-learningunit-view .que .submitbtns {
+        display: none;
+    }
+
+    .mod-learningunit-view .mod-learningunit-maincol {
+        flex: 0 0 100%;
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .mod-learningunit-view .card,
+    .mod-learningunit-texts .card {
+        border: 0;
+    }
+
+    .mod-learningunit-view .mod-learningunit-block,
+    .mod-learningunit-texts .mod-learningunit-learnertext {
+        break-inside: avoid;
+    }
+
+    .mod-learningunit-view .lu-flashcards {
+        display: none;
+    }
+
+    .mod-learningunit-view .lu-fc-printlist {
+        display: block;
+    }
+}

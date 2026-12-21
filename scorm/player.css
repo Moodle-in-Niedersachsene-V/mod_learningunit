@@ -795,3 +795,73 @@ figcaption,
     border: 0;
     border-radius: 999px;
 }
+
+.lu-textentry {
+    margin-bottom: 1rem;
+}
+
+.lu-texttask {
+    margin-bottom: 0.5rem;
+}
+
+.lu-textlabel {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-weight: 600;
+}
+
+.lu-textfield {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.5rem;
+    font: inherit;
+    border: 1px solid #a7b3c4;
+    border-radius: 0.4rem;
+}
+
+.lu-textstatus {
+    min-height: 1.2rem;
+    margin-top: 0.25rem;
+    font-size: 0.85rem;
+    color: #5f6b7a;
+}
+
+.lu-printtext,
+.lu-fc-printlist {
+    display: none;
+}
+
+.lu-nav .lu-print {
+    color: var(--lu-accent);
+    background: var(--lu-surface);
+    box-shadow: inset 0 0 0 2px var(--lu-accent);
+}
+
+@media print {
+    .lu-sidebar,
+    .lu-nav,
+    .lu-progress,
+    .lu-textfield,
+    .lu-textlabel,
+    .lu-textstatus,
+    .lu-flashcards,
+    .lu-check {
+        display: none;
+    }
+
+    .lu-layout {
+        display: block;
+    }
+
+    .lu-printtext {
+        display: block;
+        min-height: 4rem;
+        padding: 0.5rem;
+        white-space: pre-wrap;
+        border: 1px solid #999;
+    }
+
+    .lu-fc-printlist {
+        display: block;
+    }
+}

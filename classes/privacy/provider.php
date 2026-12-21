@@ -24,9 +24,10 @@ use core_privacy\local\request\transform;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
 use mod_learningunit\local\attempt_manager;
+use mod_learningunit\local\textentry;
 
 /**
- * Privacy provider of mod_learningunit: viewed pages and question attempts.
+ * Privacy provider of mod_learningunit: viewed pages, question attempts and texts of free text blocks.
  *
  * @package    mod_learningunit
  * @copyright  2026 Moodle in Niedersachsen e. V.
@@ -54,6 +55,14 @@ class provider implements
             'timecreated' => 'privacy:metadata:learningunit_attempt:timecreated',
             'timemodified' => 'privacy:metadata:learningunit_attempt:timemodified',
         ], 'privacy:metadata:learningunit_attempt');
+        $collection->add_database_table('learningunit_text', [
+            'userid' => 'privacy:metadata:learningunit_text:userid',
+            'text' => 'privacy:metadata:learningunit_text:text',
+            'feedback' => 'privacy:metadata:learningunit_text:feedback',
+            'feedbackby' => 'privacy:metadata:learningunit_text:feedbackby',
+            'timemodified' => 'privacy:metadata:learningunit_text:timemodified',
+            'timefeedback' => 'privacy:metadata:learningunit_text:timefeedback',
+        ], 'privacy:metadata:learningunit_text');
         $collection->add_subsystem_link('core_question', [], 'privacy:metadata:core_question');
         return $collection;
     }
@@ -73,6 +82,19 @@ class provider implements
              LEFT JOIN {learningunit_attempt} la ON la.learningunitid = cm.instance AND la.userid = :userid2
                  WHERE lp.id IS NOT NULL OR la.id IS NOT NULL';
         $contextlist = new contextlist();
+        $contextlist->add_from_sql($sql, [
+            'contextlevel' => CONTEXT_MODULE,
+            'modname' => 'learningunit',
+            'userid1' => $userid,
+            'userid2' => $userid,
+        ]);
+        // Own texts and feedback written as teacher.
+        $sql = 'SELECT c.id
+                  FROM {context} c
+                  JOIN {course_modules} cm ON cm.id = c.instanceid AND c.contextlevel = :contextlevel
+                  JOIN {modules} m ON m.id = cm.module AND m.name = :modname
+                  JOIN {learningunit_text} lt ON lt.learningunitid = cm.instance
+                 WHERE lt.userid = :userid1 OR lt.feedbackby = :userid2';
         $contextlist->add_from_sql($sql, [
             'contextlevel' => CONTEXT_MODULE,
             'modname' => 'learningunit',
@@ -105,6 +127,18 @@ class provider implements
                   JOIN {learningunit_attempt} la ON la.learningunitid = cm.instance
                  WHERE cm.id = :cmid';
         $userlist->add_from_sql('userid', $sql, $params);
+        $sql = 'SELECT lt.userid
+                  FROM {course_modules} cm
+                  JOIN {modules} m ON m.id = cm.module AND m.name = :modname
+                  JOIN {learningunit_text} lt ON lt.learningunitid = cm.instance
+                 WHERE cm.id = :cmid';
+        $userlist->add_from_sql('userid', $sql, $params);
+        $sql = 'SELECT lt.feedbackby
+                  FROM {course_modules} cm
+                  JOIN {modules} m ON m.id = cm.module AND m.name = :modname
+                  JOIN {learningunit_text} lt ON lt.learningunitid = cm.instance
+                 WHERE cm.id = :cmid AND lt.feedbackby > 0';
+        $userlist->add_from_sql('feedbackby', $sql, $params);
     }
 
     /**
@@ -159,6 +193,7 @@ class provider implements
                     true
                 );
             }
+            self::export_texts($context, (int) $unit->id, $userid);
         }
     }
 
@@ -175,6 +210,7 @@ class provider implements
         }
         (new attempt_manager($unit, $context))->delete_all_attempts();
         $DB->delete_records('learningunit_progress', ['learningunitid' => $unit->id]);
+        textentry::delete_for_unit((int) $unit->id);
     }
 
     /**
@@ -192,6 +228,7 @@ class provider implements
             }
             (new attempt_manager($unit, $context))->delete_attempt($userid);
             $DB->delete_records('learningunit_progress', ['learningunitid' => $unit->id, 'userid' => $userid]);
+            self::delete_texts((int) $unit->id, $userid);
         }
     }
 
@@ -211,7 +248,63 @@ class provider implements
         foreach ($userlist->get_userids() as $userid) {
             $manager->delete_attempt((int) $userid);
             $DB->delete_records('learningunit_progress', ['learningunitid' => $unit->id, 'userid' => $userid]);
+            self::delete_texts((int) $unit->id, (int) $userid);
         }
+    }
+
+    /**
+     * Export the texts of a user and the feedback the user wrote as teacher.
+     *
+     * @param \context $context The module context.
+     * @param int $unitid Id of the learning unit.
+     * @param int $userid The user.
+     */
+    private static function export_texts(\context $context, int $unitid, int $userid): void {
+        global $DB;
+        $texts = [];
+        foreach ($DB->get_records(textentry::TABLE, ['learningunitid' => $unitid, 'userid' => $userid], 'blockid') as $record) {
+            $texts[] = [
+                'block' => (int) $record->blockid,
+                'text' => (string) $record->text,
+                'timecreated' => transform::datetime($record->timecreated),
+                'timemodified' => transform::datetime($record->timemodified),
+                'feedback' => (string) $record->feedback,
+                'timefeedback' => $record->timefeedback ? transform::datetime($record->timefeedback) : '',
+            ];
+        }
+        if ($texts) {
+            writer::with_context($context)->export_data(
+                [get_string('privacy:path:texts', 'mod_learningunit')],
+                (object) ['texts' => $texts]
+            );
+        }
+        $given = [];
+        $records = $DB->get_records(textentry::TABLE, ['learningunitid' => $unitid, 'feedbackby' => $userid], 'blockid');
+        foreach ($records as $record) {
+            $given[] = [
+                'block' => (int) $record->blockid,
+                'feedback' => (string) $record->feedback,
+                'timefeedback' => transform::datetime($record->timefeedback),
+            ];
+        }
+        if ($given) {
+            writer::with_context($context)->export_data(
+                [get_string('privacy:path:feedbackgiven', 'mod_learningunit')],
+                (object) ['feedback' => $given]
+            );
+        }
+    }
+
+    /**
+     * Delete the texts of a user; feedback the user wrote stays with the learner, without the author.
+     *
+     * @param int $unitid Id of the learning unit.
+     * @param int $userid The user.
+     */
+    private static function delete_texts(int $unitid, int $userid): void {
+        global $DB;
+        textentry::delete_for_unit($unitid, $userid);
+        $DB->set_field(textentry::TABLE, 'feedbackby', 0, ['learningunitid' => $unitid, 'feedbackby' => $userid]);
     }
 
     /**

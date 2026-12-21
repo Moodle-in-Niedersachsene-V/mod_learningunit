@@ -48,6 +48,10 @@ class restore_learningunit_activity_structure_step extends restore_questions_act
 
         if ($this->get_setting_value('userinfo')) {
             $paths[] = new restore_path_element('learningunit_view', '/activity/learningunit/pages/page/views/view');
+            $paths[] = new restore_path_element(
+                'learningunit_text',
+                '/activity/learningunit/pages/page/blocks/block/learnertexts/learnertext'
+            );
             $attempt = new restore_path_element('learningunit_attempt', '/activity/learningunit/attempts/attempt');
             $paths[] = $attempt;
             $this->add_question_usages($attempt, $paths);
@@ -136,6 +140,27 @@ class restore_learningunit_activity_structure_step extends restore_questions_act
         }
         // phpcs:ignore moodle.Commenting.InlineComment
         $DB->insert_record('learningunit_progress', $data); // nosemgrep: moodle-fehlender-sesskey
+    }
+
+    /**
+     * Restore the text of a learner in a free text block.
+     *
+     * @param array $data The data.
+     */
+    protected function process_learningunit_text($data) {
+        global $DB;
+        $data = (object) $data;
+        $oldid = $data->id;
+        $data->learningunitid = $this->get_new_parentid('learningunit');
+        $data->blockid = $this->get_new_parentid('learningunit_block');
+        $data->userid = $this->get_mappingid('user', $data->userid);
+        if (!$data->userid || !$data->blockid) {
+            return;
+        }
+        $data->feedbackby = $data->feedbackby ? (int) $this->get_mappingid('user', $data->feedbackby) : 0;
+        // phpcs:ignore moodle.Commenting.InlineComment
+        $newid = $DB->insert_record('learningunit_text', $data); // nosemgrep: moodle-fehlender-sesskey
+        $this->set_mapping('learningunit_text', $oldid, $newid);
     }
 
     /**

@@ -49,6 +49,10 @@ class backup_learningunit_activity_structure_step extends backup_questions_activ
         $block = new backup_nested_element('block', ['id'], [
             'type', 'content', 'contentformat', 'sortorder', 'width', 'timecreated', 'timemodified',
         ]);
+        $texts = new backup_nested_element('learnertexts');
+        $text = new backup_nested_element('learnertext', ['id'], [
+            'userid', 'text', 'feedback', 'feedbackby', 'timecreated', 'timemodified', 'timefeedback',
+        ]);
         $views = new backup_nested_element('views');
         $view = new backup_nested_element('view', ['id'], ['userid', 'timeviewed']);
         $attempts = new backup_nested_element('attempts');
@@ -60,6 +64,8 @@ class backup_learningunit_activity_structure_step extends backup_questions_activ
         $pages->add_child($page);
         $page->add_child($blocks);
         $blocks->add_child($block);
+        $block->add_child($texts);
+        $texts->add_child($text);
         $page->add_child($views);
         $views->add_child($view);
         $unit->add_child($attempts);
@@ -73,11 +79,14 @@ class backup_learningunit_activity_structure_step extends backup_questions_activ
         $block->set_source_table('learningunit_block', ['pageid' => backup::VAR_PARENTID], 'sortorder ASC');
         if ($userinfo) {
             $view->set_source_table('learningunit_progress', ['pageid' => backup::VAR_PARENTID]);
+            $text->set_source_table('learningunit_text', ['blockid' => backup::VAR_PARENTID]);
             $attempt->set_source_table('learningunit_attempt', ['learningunitid' => backup::VAR_PARENTID]);
         }
 
         $view->annotate_ids('user', 'userid');
         $attempt->annotate_ids('user', 'userid');
+        $text->annotate_ids('user', 'userid');
+        $text->annotate_ids('user', 'feedbackby');
         $unit->annotate_files('mod_learningunit', 'intro', null);
         $block->annotate_files('mod_learningunit', 'block', 'id');
 

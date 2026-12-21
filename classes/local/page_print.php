@@ -88,6 +88,9 @@ final class page_print {
             $html = graph::render((string) $block->content, (new \moodle_url(graph::LIBRARY))->out(false), true, $solution);
             return $html === '' ? '' : self::wrap($html, 'graph');
         }
+        if ($type === block_types::TEXTENTRY) {
+            return self::wrap(textentry::print_html((string) $block->content), 'textentry');
+        }
         if ($type === block_types::FLASHCARDS) {
             return self::wrap(self::flashcards_html((string) $block->content, $context, $solution), 'flashcards');
         }

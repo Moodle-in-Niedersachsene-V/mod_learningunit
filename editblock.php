@@ -26,6 +26,7 @@ require(__DIR__ . '/../../config.php');
 
 use mod_learningunit\form\block_form;
 use mod_learningunit\form\flashcards_block_form;
+use mod_learningunit\form\textentry_block_form;
 use mod_learningunit\form\graph_block_form;
 use mod_learningunit\form\image_block_form;
 use mod_learningunit\form\question_block_form;
@@ -40,6 +41,7 @@ use mod_learningunit\local\flashcards;
 use mod_learningunit\local\graph;
 use mod_learningunit\local\media_block;
 use mod_learningunit\local\question_blocks;
+use mod_learningunit\local\textentry;
 use mod_learningunit\local\worksheet;
 
 $id = required_param('id', PARAM_INT);
@@ -250,6 +252,34 @@ if ($type === block_types::GRAPH) {
         echo $OUTPUT->notification(get_string('graph:draftinserted', 'mod_learningunit'), 'info');
     }
     echo mod_learningunit_ai_button('text', ai_assistant::text_available($context), $aiparams);
+    $form->display();
+    echo $OUTPUT->footer();
+    exit;
+}
+
+if ($type === block_types::TEXTENTRY) {
+    $settings = textentry::decode((string) ($block->content ?? ''));
+    $form = new textentry_block_form($url);
+    $form->set_data([
+        'id' => $cm->id,
+        'pageid' => $pageid,
+        'blockid' => $blockid,
+        'width' => $block->width ?? block_layout::FULL,
+        'task' => $settings['task'],
+        'placeholder' => $settings['placeholder'],
+        'rows' => $settings['rows'],
+        'maxchars' => $settings['maxchars'],
+    ]);
+    if ($form->is_cancelled()) {
+        redirect($returnurl);
+    }
+    if ($data = $form->get_data()) {
+        $savedid = $blockid ?: $manager->add_block($pageid, block_types::TEXTENTRY);
+        $manager->update_block($savedid, textentry::encode(textentry_block_form::to_settings($data)), FORMAT_PLAIN);
+        $manager->set_block_width($savedid, (int) $data->width);
+        redirect($returnurl);
+    }
+    echo $OUTPUT->header();
     $form->display();
     echo $OUTPUT->footer();
     exit;

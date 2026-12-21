@@ -55,6 +55,16 @@ $capabilities = [
             'manager' => CAP_ALLOW,
         ],
     ],
+    'mod/learningunit:reviewtexts' => [
+        'riskbitmask' => RISK_PERSONAL | RISK_SPAM,
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_MODULE,
+        'archetypes' => [
+            'teacher' => CAP_ALLOW,
+            'editingteacher' => CAP_ALLOW,
+            'manager' => CAP_ALLOW,
+        ],
+    ],
     'mod/learningunit:view' => [
         'captype' => 'read',
         'contextlevel' => CONTEXT_MODULE,

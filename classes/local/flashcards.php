@@ -164,7 +164,9 @@ final class flashcards {
             return '';
         }
         $items = '';
+        $printitems = '';
         foreach ($data['cards'] as $card) {
+            $printitems .= \html_writer::tag('li', $format($card['front']) . ' – ' . $format($card['back']));
             $items .= \html_writer::tag(
                 'li',
                 \html_writer::tag(
@@ -180,6 +182,7 @@ final class flashcards {
         foreach (['flip', 'known', 'again', 'front', 'back', 'progress', 'done', 'restart', 'hard', 'hint'] as $key) {
             $strings[$key] = get_string('flashcards:' . $key, 'mod_learningunit', (object) $placeholders);
         }
+        // All cards for printing; the deck itself shows one card at a time.
         return \html_writer::div(
             \html_writer::tag('ol', $items, ['class' => 'lu-fc-list']),
             'lu-flashcards',
@@ -187,7 +190,7 @@ final class flashcards {
                 'data-shuffle' => $data['shuffle'] ? '1' : '0',
                 'data-strings' => json_encode($strings, JSON_UNESCAPED_UNICODE),
             ]
-        );
+        ) . \html_writer::tag('ol', $printitems, ['class' => 'lu-fc-printlist']);
     }
 
     /**
